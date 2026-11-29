@@ -1,0 +1,86 @@
+import { defineConfig, type Plugin } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { VitePWA } from 'vite-plugin-pwa';
+import { chromeColors } from './src/ui/tokens';
+import { DEFAULT_THEME, themeBootScript } from './src/lib/themeConfig';
+
+/** Puts the default `theme-color` and the anti-flash theme script (src/lib/theme.ts) into index.html. */
+function themeBoot(): Plugin {
+  return {
+    name: 'theme-boot',
+    transformIndexHtml(html) {
+      return html
+        .replace('%THEME_COLOR%', chromeColors[DEFAULT_THEME])
+        .replace(/<!-- theme-boot:[^>]*-->/, `<script>${themeBootScript()}</script>`);
+    },
+  };
+}
+
+/** Short commit of the build: Vercel gives it, otherwise ask git (empty outside a repository). */
+function buildCommit(): string {
+  const fromVercel = process.env.VERCEL_GIT_COMMIT_SHA;
+  if (fromVercel) return fromVercel.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+}
+
+/** Build moment in Paris time, as "YYYY-MM-DD HH:mm" (no Date is stored, see CLAUDE.md). */
+function buildTime(): string {
+  const parts = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+}
+
+const packageVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
+export default defineConfig({
+  // GitHub Pages serves the site under /dashboard-cours/ (set by the deploy workflow); '/' everywhere else.
+  base: process.env.GITHUB_PAGES === 'true' ? '/dashboard-cours/' : '/',
+  // Shown in Paramètres → Version, so the owner can tell which version his phone runs.
+  define: {
+    __APP_VERSION__: JSON.stringify(packageVersion),
+    __APP_COMMIT__: JSON.stringify(buildCommit()),
+    __APP_BUILT_AT__: JSON.stringify(buildTime()),
+  },
+  plugins: [
+    react(),
+    themeBoot(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'Dashboard Cours',
+        short_name: 'Cours',
+        description: 'Organisation des cours : matières, fiches, échéances et planning de révision.',
+        lang: 'fr',
+        dir: 'ltr',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: chromeColors[DEFAULT_THEME],
+        theme_color: chromeColors[DEFAULT_THEME],
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // woff2: the self-hosted font must work offline.
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
+      },
+    }),
+  ],
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+    css: false,
+  },
+});

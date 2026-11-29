@@ -1,0 +1,31 @@
+# Exemples d'import (format `dashboard-import` v1)
+
+Ces fichiers montrent le « contrat » entre le chat Claude et l'application (SPEC §7).
+Ils utilisent des identifiants `exemple-…` pour ne jamais toucher à tes vraies données.
+Un test (`src/features/importer/examples.test.ts`) vérifie qu'ils restent valides.
+
+| Fichier | Contenu |
+|---|---|
+| `01-matieres-et-prof.json` | Deux matières et un profil de prof |
+| `02-fiches-du-soir.json` | L'import typique du soir : deux fiches en Markdown et un DS avec son périmètre |
+| `03-mise-a-jour.json` | Une fiche existante mise à jour (même `id`), une nouvelle fiche et une composition |
+| `04-emploi-du-temps.json` | Créneaux fixes, indisponibilité ponctuelle et réglages du planning (avec les préférences de P2-M6) |
+| `05-agenda-et-vacances.json` | Vacances, créneau une semaine sur deux, trajet « jours de cours seulement », événements de l'agenda (anniversaire, rendez-vous, devoir) |
+| `06-chapitres.json` | Un chapitre avec son cours complet (formules en LaTeX), une fiche rangée dedans et un DS dont le programme est ce chapitre (V2.1) |
+| `erreurs-exemple.json` | Un bloc volontairement faux, pour voir les messages d'erreur |
+
+Les fichiers `02`, `03`, `05` et `06` s'appuient sur les matières du `01` : importe-les dans l'ordre.
+
+## Dans l'application
+
+1. Écran **Importer** → colle la réponse du chat (le bloc ```` ```json ```` est repéré tout seul) ou charge un fichier.
+2. Lis l'**aperçu** : ce qui sera ajouté, mis à jour ou inchangé, et les éventuelles erreurs.
+3. Clique sur **Appliquer l'import**, puis sur **Régénérer le planning**.
+
+L'import ne supprime jamais rien. Réimporter le même bloc ne change rien.
+Si le bloc est refusé, le bouton **Copier les erreurs pour Claude** prépare un message à recoller dans le chat.
+
+## Consigne du Projet Claude et prompts du soir
+
+La consigne à coller dans le Projet Claude, les prompts à réutiliser chaque soir et le transfert PC ↔ téléphone
+sont dans [`../prompts-et-consignes`](../prompts-et-consignes/README.md).

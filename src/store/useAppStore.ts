@@ -1,0 +1,122 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type {
+  BusySlot,
+  Chapter,
+  Deadline,
+  Fiche,
+  ManualBlock,
+  RevisionTask,
+  Settings,
+  Subject,
+  TeacherProfile,
+} from '../lib/schemas';
+import { todayLocal } from '../lib/dates';
+import { applyImport, type ApplyOptions, type ImportPayload } from '../features/importer/importFormat';
+import { createEmptyData, type AppData, type PlanMeta } from './data';
+import { backupBeforeMigration, migrate, SCHEMA_VERSION, STORAGE_KEY, type PersistedState } from './migrations';
+import * as ops from './operations';
+
+type Actions = {
+  upsertSubject: (subject: Subject) => void;
+  deleteSubject: (subjectId: string) => void;
+  upsertTeacher: (teacher: TeacherProfile) => void;
+  deleteTeacher: (teacherId: string) => void;
+  upsertChapter: (chapter: Chapter) => void;
+  deleteChapter: (chapterId: string) => void;
+  upsertFiche: (fiche: Fiche) => void;
+  deleteFiche: (ficheId: string) => void;
+  upsertDeadline: (deadline: Deadline) => void;
+  deleteDeadline: (deadlineId: string) => void;
+  upsertBusySlots: (slots: BusySlot[]) => void;
+  deleteBusySlot: (slotId: string) => void;
+  upsertManualBlock: (block: ManualBlock) => void;
+  deleteManualBlock: (blockId: string) => void;
+  applyPlan: (tasks: RevisionTask[], meta: PlanMeta) => void;
+  setTaskDone: (taskId: string, done: boolean) => void;
+  updateSettings: (patch: Partial<Settings>) => void;
+  markExported: (date: string) => void;
+  importPayload: (payload: ImportPayload, options?: ApplyOptions) => void;
+  /** Applies any pure transition (for changes made of several operations, undone in one step). */
+  update: (transition: (data: AppData) => AppData) => void;
+  /** Restores the data as it was before the last change (in-memory history, not persisted). */
+  undo: () => boolean;
+};
+
+/** Number of changes that can be undone. */
+export const HISTORY_LIMIT = 20;
+
+export type AppState = PersistedState & Actions & { past: AppData[] };
+
+export function pickData(state: AppData): AppData {
+  return {
+    subjects: state.subjects,
+    teachers: state.teachers,
+    chapters: state.chapters,
+    fiches: state.fiches,
+    deadlines: state.deadlines,
+    busySlots: state.busySlots,
+    manualBlocks: state.manualBlocks,
+    revisionTasks: state.revisionTasks,
+    slotExceptions: state.slotExceptions,
+    holidays: state.holidays,
+    events: state.events,
+    journal: state.journal,
+    settings: state.settings,
+  };
+}
+
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => {
+      const apply = (transition: (data: AppData) => AppData) =>
+        set((state) => {
+          const before = pickData(state);
+          return { ...transition(before), past: [...(state.past ?? []).slice(-(HISTORY_LIMIT - 1)), before] };
+        });
+      return {
+        ...createEmptyData(),
+        planMeta: null,
+        past: [],
+        update: (transition) => apply(transition),
+        undo: () => {
+          const past = get().past ?? [];
+          const previous = past[past.length - 1];
+          if (!previous) return false;
+          set({ ...previous, past: past.slice(0, -1) });
+          return true;
+        },
+        upsertSubject: (subject) => apply((d) => ops.upsertSubject(d, subject)),
+        deleteSubject: (id) => apply((d) => ops.deleteSubject(d, id)),
+        upsertTeacher: (teacher) => apply((d) => ops.upsertTeacher(d, teacher)),
+        deleteTeacher: (id) => apply((d) => ops.deleteTeacher(d, id)),
+        upsertChapter: (chapter) => apply((d) => ops.upsertChapter(d, chapter)),
+        deleteChapter: (id) => apply((d) => ops.deleteChapter(d, id)),
+        upsertFiche: (fiche) => apply((d) => ops.upsertFiche(d, fiche)),
+        deleteFiche: (id) => apply((d) => ops.deleteFiche(d, id)),
+        upsertDeadline: (deadline) => apply((d) => ops.upsertDeadline(d, deadline)),
+        deleteDeadline: (id) => apply((d) => ops.deleteDeadline(d, id)),
+        upsertBusySlots: (slots) => apply((d) => ops.upsertBusySlots(d, slots)),
+        deleteBusySlot: (id) => apply((d) => ops.deleteBusySlot(d, id)),
+        upsertManualBlock: (block) => apply((d) => ops.upsertManualBlock(d, block)),
+        deleteManualBlock: (id) => apply((d) => ops.deleteManualBlock(d, id)),
+        applyPlan: (tasks, meta) => set((state) => ({ ...ops.replaceRevisionTasks(pickData(state), tasks), planMeta: meta })),
+        setTaskDone: (id, done) => apply((d) => ops.setTaskDone(d, id, done, todayLocal())),
+        updateSettings: (patch) => apply((d) => ops.updateSettings(d, patch)),
+        markExported: (date) => apply((d) => ops.updateSettings(d, { lastExportAt: date })),
+        importPayload: (payload, options) => apply((d) => applyImport(d, payload, options)),
+      };
+    },
+    {
+      name: STORAGE_KEY,
+      version: SCHEMA_VERSION,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state): PersistedState => ({ ...pickData(state), planMeta: state.planMeta }),
+      // Called whenever the stored version differs from SCHEMA_VERSION (update or rollback).
+      migrate: (persisted, version) => {
+        backupBeforeMigration(localStorage, version, todayLocal());
+        return migrate(persisted, version);
+      },
+    },
+  ),
+);

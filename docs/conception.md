@@ -1,0 +1,1031 @@
+# Dossier de conception — Dashboard Cours
+
+> Document maître du projet : ce qui existe, comment c'est construit, nos règles et tout ce qui est prévu.
+> Il se lit **par sections** (voir §0). Au début de chaque session, lire d'abord le résumé : [conception-resume.md](conception-resume.md).
+> Dernière mise à jour : 2026-11-29 (feuille de route réorganisée : V2.2 à V3, missions P2-M17 à P2-M26, modèle et effort par mission en §12.1). Phase 1 terminée le 2026-11-18 (jalons M0 à M8, commit `eda99c8`).
+
+**Sommaire** : §0 Mode d'emploi · §1 Vision et principes · §2 L'utilisateur · §3 État actuel (phase 1) · §4 Architecture · §5 Modèle de données · §6 Algorithmes et contrats · §7 Règles de code et qualité · §8 Collaboration Romain ↔ Claude · §9 Design system · §10 Phase 2 · §11 Limites connues · §12 Feuille de route · §13 Décisions · §14 Questions ouvertes · §15 Glossaire · §16 Journal
+
+---
+
+## §0 Mode d'emploi
+
+### §0.1 Rôle de ce document
+`conception.md` est la référence unique du projet. Il décrit le code **tel qu'il est**, pas tel qu'il était prévu : quand la spécification initiale et le code divergent, l'écart est noté en §11.
+
+### §0.2 Les autres documents
+
+| Document | Rôle | Quand le lire |
+|---|---|---|
+| [`../CLAUDE.md`](../CLAUDE.md) | Consignes courtes, chargées automatiquement par Claude Code | Toujours (automatique) |
+| [`conception-resume.md`](conception-resume.md) | Résumé de ce document (150 lignes maximum) | Au début de chaque session |
+| `conception.md` (ce document) | Référence complète | Seulement les sections utiles à la tâche (table en fin de résumé) |
+| [`SPEC.md`](SPEC.md) | Spécification historique de la v1 (contrat des jalons M0 à M8), conservée telle quelle | Pour l'intention initiale de la v1 |
+| [`examples/README.md`](examples/README.md) | Contrat d'import et fichiers d'exemple | Dès qu'on touche à l'import |
+| [`prompts-et-consignes/`](prompts-et-consignes/README.md) | Guide d'utilisation : consigne du Projet Claude, prompts du soir, transfert PC ↔ téléphone | Dès qu'on touche à l'import ou à l'export |
+| [`../README.md`](../README.md) | Mode d'emploi utilisateur et commandes | — |
+
+### §0.3 Citer et mettre à jour
+- On cite ce document par section : « conception §6.1 ». On cite la spécification initiale par « SPEC §6 ».
+- **À la fin de chaque jalon**, Claude met à jour :
+  - §12 (statut et commit du jalon) ;
+  - §16 (journal) ;
+  - [`conception-resume.md`](conception-resume.md) (état actuel, jalon en cours) ;
+  - §3 si une fonctionnalité est livrée, §11 si une limite est levée ou découverte ;
+  - §13 pour toute décision prise, §14 pour toute question qui reste à trancher.
+- Romain valide en relisant le résumé de fin de jalon.
+- En cas de désaccord : `conception.md` fait foi sur `conception-resume.md`. Pour la v1, `SPEC.md` décrit l'intention initiale et `conception.md` ce qui a réellement été construit.
+
+---
+
+## §1 Vision et principes
+
+### §1.1 Objectif
+- **Aujourd'hui** : rendre l'organisation des cours de Terminale simple et automatique : matières, fiches de révision, échéances (DS, compositions, oraux), emploi du temps et planning de révision calculé tout seul.
+- **À long terme** : un « tableau de bord de ma vie », avec d'autres modules (sport, projets, argent, temps d'écran, graphiques). L'architecture le prévoit : un dossier `src/features/<module>` par module et une navigation pilotée par des données ([`../src/app/navigation.ts`](../src/app/navigation.ts)).
+
+### §1.2 Principes
+1. **Local d'abord** : les données restent dans le navigateur (localStorage via Zustand `persist`). Ni compte, ni serveur, ni appel réseau **jusqu'à la V3** (stockage en ligne et comptes, §12) ; même alors, l'application restera utilisable hors-ligne à partir de la copie locale.
+2. **Calculs déterministes** : aucune IA dans l'application. Claude intervient à côté, dans un chat, et ses productions arrivent par l'import JSON (§6.3).
+3. **Interface en français** ; code, noms de fichiers et commits en anglais.
+4. **Installable et hors-ligne** (PWA).
+5. **Simple, rapide, lisible** ; l'esthétique premium arrive en phase 2 (§10.3), en passant par les tokens de design.
+6. **Les données sont précieuses** : export JSON, rappel de sauvegarde, import qui ne supprime jamais rien, migrations du stockage.
+7. **Accessible** : clavier, contrastes vérifiés, libellés, animations réduites sur demande du système.
+
+### §1.3 Toujours hors périmètre (jusqu'à décision contraire)
+IA dans l'application, comptes et authentification, serveur, synchronisation multi-appareils (§14 Q6), notifications push (§14 Q12).
+
+---
+
+## §2 L'utilisateur et sa façon de travailler
+Profil général, sans donnée personnelle (règle §8.3).
+
+- **Qui** : un élève de Terminale (spécialités scientifiques), qui prépare ses DS, ses compositions et le bac.
+- **Appareils** : un PC Windows (Chrome ou Edge, application installée) comme poste principal, et un téléphone pour suivre les sessions à distance et consulter.
+- **Routine visée** :
+  1. le soir, il rédige ou améliore ses fiches avec un **Projet Claude** (chat) ;
+  2. il copie le bloc JSON produit dans l'écran Importer ;
+  3. il régénère le planning ;
+  4. le lendemain, il coche ses séances dans « Aujourd'hui ».
+- **Communication** : messages souvent **dictés à la voix**, donc avec des erreurs de transcription (§8.1). Il préfère que Claude avance en autonomie et le prévienne seulement s'il est bloqué. Il veut des réponses courtes.
+- **Besoins clés** : savoir quoi réviser aujourd'hui, ne rater aucune échéance, équilibrer révisions et sport, et, plus tard, une interface vraiment belle.
+
+---
+
+## §3 État actuel : la phase 1 livrée
+
+### §3.1 Jalons
+
+| Jalon | Contenu | Commit |
+|---|---|---|
+| — | Spécification et consignes initiales | `50f07cc` |
+| M0 | Squelette Vite + React + TS + Tailwind, PWA (manifest, icônes, hors-ligne), `HashRouter`, mise en ligne Vercel | `57e8e0b` |
+| — | Autorisation d'enchaîner plusieurs jalons par session (CLAUDE.md, SPEC) | `80ae947` |
+| M1 | Schémas zod, store persistant et migrations, export/import de sauvegarde, écran Paramètres, rappel de sauvegarde, barre latérale | `12616c8` |
+| M2 | Matières, fiches (Markdown, éditeur avec aperçu, statuts), profils de profs | `2f42927` |
+| M3 | Échéances : CRUD, périmètre de fiches, compte à rebours, tri | `d2559f1` |
+| M4 | Écran Semaine : grille, créneaux fixes multi-jours, indisponibilités ponctuelles | `48adcfe` |
+| M5 | Planificateur pur (SPEC §6) et écran Planning | `4538238` |
+| M6 | Écran Aujourd'hui : séances du jour, prochaines échéances, alertes | `087a5f7` |
+| M7 | Écran Importer complet : aperçu, erreurs claires, contexte pour Claude, exemples | `0d95dae` |
+| M8 | Finitions : palette de la SPEC §8, états vides, accessibilité, README | `eda99c8` |
+
+### §3.2 Fonctionnalités écran par écran
+> Mis à jour après les finitions de la V1 (2026-11-23). Ordre du menu : Aujourd'hui, Agenda, Planning, Échéances, Matières, Importer, Paramètres.
+
+| Route | Écran | Ce qu'il fait |
+|---|---|---|
+| `/` | Aujourd'hui ([`HomePage.tsx`](../src/app/pages/HomePage.tsx)) | Carte « Devoirs » (en retard, à rendre aujourd'hui, pour demain, à cocher ; lien vers le bilan du soir) ; encart « Premiers pas » tant qu'il n'y a aucune matière ; séances du jour à cocher avec minutes prévues et faites et barre de progression ; prochaine séance si rien aujourd'hui ; 5 prochaines échéances avec compte à rebours ; alerte « Surcharge » (temps manquant) ; bandeau « données changées » avec « Régénérer maintenant » |
+| `/agenda` | Agenda ([`AgendaPage.tsx`](../src/features/agenda/AgendaPage.tsx)) | Vues **jour** (par défaut sur téléphone), **semaine** (par défaut ailleurs), **mois, liste** (`?vue=…&date=…`) ; filtres par catégorie (échéances, révisions, devoirs, perso, rendez-vous, sorties, anniversaires, autre). Semaine et jour : grille interactive ([`WeekGrid.tsx`](../src/features/schedule/WeekGrid.tsx)) avec cours, indisponibilités, échéances, séances et événements ; clic = édition sur place, clic droit / « … » / touche Menu / appui long = menu, clic sur une case vide = création (événement, indisponibilité ou créneau fixe), glisser-déposer et redimensionnement (pas de 15 min, 5 min avec Alt), mode « Déplacer » au clavier et au toucher, « cette fois seulement / toutes les semaines », Ctrl+Z et « Annuler ». Semaine : listes des créneaux et indisponibilités repliées sous la grille. Jour : **bilan du soir** (journal du jour + devoirs analysés, aperçu modifiable, « Ajouter au calendrier »). Mois : grille avec 3 éléments par jour et panneau du jour. Liste : 60 jours à venir |
+| `/semaine` | — | Redirection vers `/agenda?vue=semaine` |
+| `/planning` | Planning ([`PlanningPage.tsx`](../src/features/planner/PlanningPage.tsx)) | Générer ou régénérer ; alertes « Pas assez de temps » ; séances épinglées en conflit ; échéances sans fiche ; séances groupées par jour, à cocher ; séances passées repliées ; rappel des réglages |
+| `/echeances` | Échéances ([`DeadlinesPage.tsx`](../src/features/deadlines/DeadlinesPage.tsx)) | Liste à venir (la plus proche d'abord) et passées repliées ; compte à rebours coloré ; création et édition en place (type, importance, date, heure, durée, périmètre de fiches) |
+| `/matieres` | Matières ([`SubjectsPage.tsx`](../src/features/subjects/SubjectsPage.tsx)) | Liste des matières (couleur, coefficient, nombre de fiches et de fiches « à revoir ») ; création |
+| `/matieres/:subjectId` | Page matière ([`SubjectPage.tsx`](../src/features/subjects/SubjectPage.tsx)) | Modifier ou supprimer la matière (en cascade) ; fiches triées par date de cours ; nouvelle fiche ; profil du prof (attentes, pièges, notes de méthode) |
+| `/fiches/:ficheId` | Fiche ([`FichePage.tsx`](../src/features/fiches/FichePage.tsx)) | Lecture Markdown ; statut (à revoir, moyen, maîtrisée) ; « Révisée aujourd'hui » ; éditeur avec aperçu en direct ; mots-clés |
+| `/import` | Importer ([`ImportPage.tsx`](../src/features/importer/ImportPage.tsx)) | Coller un bloc ou charger un fichier (5 Mo au plus : sauvegarde complète, ou copie de sécurité d'avant migration) ; aperçu élément par élément ; bloc coupé reconnu ; erreurs en français ; « Copier les erreurs pour Claude » ; « Garder mes statuts de révision » ; « Contexte pour Claude » ; « Régénérer le planning » après l'import |
+| `/parametres` | Paramètres ([`SettingsPage.tsx`](../src/features/settings/SettingsPage.tsx)) | Export JSON de sauvegarde et lien vers l'import ; **Stockage** (espace utilisé, alerte à 70 %, protection contre l'effacement, copie de sécurité d'avant migration à télécharger) ; calendrier scolaire (périodes de vacances, parité des semaines) ; réglages du planning (horaires, temps maximum par jour, durées des séances) |
+| `*` | — | Redirection vers `/` |
+
+### §3.3 Comportements transversaux
+- **Rappel de sauvegarde** : affiché quand il y a des données et aucun export depuis plus de 7 jours, sauf sur Paramètres ([`BackupReminder.tsx`](../src/features/settings/BackupReminder.tsx)).
+- **Stockage persistant** : l'application demande `navigator.storage.persist()` au démarrage ([`main.tsx`](../src/main.tsx)) ; Paramètres → Stockage affiche s'il est accordé.
+- **Annonce de mise à jour** : quand un nouveau service worker prend la main, un bandeau « Nouvelle version disponible » propose de recharger ; jamais de rechargement automatique ([`UpdateNotice.tsx`](../src/app/UpdateNotice.tsx)).
+- **Copie avant migration** : voir §5.4.
+- **Accessibilité** :
+  - bouton « Aller au contenu » au premier Tab ;
+  - titre d'onglet propre à chaque écran (« Planning · Dashboard Cours ») ;
+  - focus visible partout ;
+  - animations coupées si le système demande moins de mouvement.
+- **Animations** : apparition des cartes, compte à rebours, listes (framer-motion).
+
+### §3.4 Production et chiffres clés
+- **URL** : https://dashboard-cours.vercel.app. Vercel déploie automatiquement la branche `main`. Pas de barre Vercel en production (vérifié).
+- **Tests** : 34 fichiers, 301 tests Vitest, tous verts à la fin des finitions de la V1 et de P2-M6 (2026-11-23), dont le test figé [`frozenBackup.test.ts`](../src/store/frozenBackup.test.ts).
+- **Build** : JS 638 kB (200 kB compressé), CSS 23 kB ; précache PWA de 16 fichiers (≈ 660 Kio). Vite signale un fichier de plus de 500 kB (§11, n° 13).
+
+### §3.5 Limites
+Voir §11.
+
+---
+
+## §4 Architecture
+
+### §4.1 Stack (versions de `package.json`)
+
+| Rôle | Outil |
+|---|---|
+| UI | React ^18.3.1, react-dom ^18.3.1 |
+| Langage | TypeScript ^5.9.3 (mode `strict`, `noUnusedLocals`, `noUnusedParameters`) |
+| Build | Vite ^7.3.8, @vitejs/plugin-react ^5.2.0 |
+| Styles | Tailwind CSS ^3.4.19 (+ PostCSS, Autoprefixer) |
+| Routage | react-router ^7.18.5 en `HashRouter` |
+| État | Zustand ^5.1.0 + middleware `persist` |
+| Validation | zod ^4.6.7 (locale française) |
+| Dates | date-fns ^4.4.0 (locale `fr`) |
+| Animations | framer-motion ^14.14.0 |
+| Formules | katex ^0.19.1 (+ son extension `mhchem` pour la chimie), chargé à la demande, hors du JS initial (V2.1) |
+| Police | @fontsource-variable/manrope ^5.3.0 (fichier latin seul, auto-hébergé, V2) |
+| Icônes | lucide-react ^1.75.0 |
+| PWA | vite-plugin-pwa ^1.3.0 (Workbox) |
+| Tests | Vitest ^3.2.7, jsdom ^26.1.0, Testing Library (react ^16, dom ^10, jest-dom ^6) |
+| Lint | ESLint ^9.39.5 (configuration plate), typescript-eslint ^8, react-hooks ^5, react-refresh ^0.4 |
+| Node | `engines` ≥ 20 (le PC de développement a Node 26) |
+
+### §4.2 Arborescence commentée
+```
+src/
+  main.tsx              point d'entrée ; demande le stockage persistant
+  index.css             police Manrope (latin), Tailwind, styles de base (fond à halos, focus, sélection) et effets (.surface-card, .fx-*)
+  app/                  coquille de l'application
+    App.tsx             MotionConfig (mouvement réduit) + HashRouter + reflet qui suit le pointeur (ui/spotlight.ts)
+    AppRoutes.tsx       table des routes
+    Layout.tsx          barre latérale, « Aller au contenu », rappel de sauvegarde
+    navigation.ts       entrées du menu (données)
+    pages/HomePage.tsx  écran Aujourd'hui
+  features/             un dossier par domaine : logique pure (<nom>.ts) + écrans
+    deadlines/          échéances (deadlines.ts : compte à rebours, tri, périmètre)
+    fiches/             fiches (fiches.ts : statuts, tri, création)
+    importer/           format d'import/export (importFormat.ts), contexte pour Claude (chatContext.ts)
+    planner/            planificateur pur (planner.ts), écran Planning, TaskRow, usePlanGenerator
+    schedule/           semaine (schedule.ts : éléments du jour, colonnes parallèles), grille, formulaires
+    settings/           Paramètres, sauvegarde, rappel, réglages du planning
+    subjects/           matières (subjects.ts : couleurs, tri), page matière, profil du prof
+  lib/                  fonctions pures partagées
+    schemas.ts          schémas zod = source des types ; locale et messages d'erreur
+    dates.ts, time.ts   dates locales, heures en minutes, intervalles
+    markdown.ts         parseur Markdown maison (sans HTML)
+    backup.ts, ids.ts, text.ts, color.ts, download.ts, clipboard.ts
+  store/
+    data.ts             AppData, PlanMeta, collections
+    operations.ts       transitions pures AppData → AppData
+    migrations.ts       clé de stockage, version, migrate()
+    useAppStore.ts      store Zustand persistant (actions = opérations)
+  test/                 setup Vitest, fixtures, resetStore
+  ui/                   composants génériques + tokens de design
+scripts/generate-icons.mjs   génère les icônes PWA (PNG) sans dépendance
+public/                 favicon.svg et icônes
+docs/                   SPEC.md, conception.md, conception-resume.md, examples/, prompts-et-consignes/
+```
+
+### §4.3 Flux des données
+1. **Schémas** ([`schemas.ts`](../src/lib/schemas.ts)) : chaque entité est un schéma zod strict ; les types TypeScript en sont déduits (`z.infer`).
+2. **Opérations pures** ([`operations.ts`](../src/store/operations.ts)) : chaque modification est une fonction `AppData → AppData`, testée sans React. Elles gèrent les suppressions en cascade (§5.2).
+3. **Store** ([`useAppStore.ts`](../src/store/useAppStore.ts)) : chaque action applique une opération (`apply(op)`). `persist` enregistre les données et `planMeta`.
+4. **Features** : la logique métier pure (`deadlines.ts`, `planner.ts`, `schedule.ts`…) calcule ce qu'il faut afficher ; les composants lisent le store par sélecteurs (`useAppStore(s => …)`, `useShallow(pickData)`) et appellent ces fonctions.
+5. **UI** : composants de [`src/ui`](../src/ui) stylés uniquement par les tokens.
+
+Le planning n'est jamais recalculé tout seul : c'est l'utilisateur qui lance la génération ([`usePlanGenerator.ts`](../src/features/planner/usePlanGenerator.ts)), et une empreinte des données (`planFingerprint`) signale quand il est périmé.
+
+### §4.4 Routes et navigation
+- Routes dans [`AppRoutes.tsx`](../src/app/AppRoutes.tsx) (tableau en §3.2), toutes sous `Layout`.
+- `HashRouter` : les adresses ressemblent à `/#/planning`. Recharger une sous-page ne donne jamais de 404, et aucune réécriture n'est nécessaire côté serveur.
+- Le menu vient de [`navigation.ts`](../src/app/navigation.ts). `alsoActiveOn` met en surbrillance « Matières » quand on est sur une fiche.
+
+### §4.5 PWA et mises à jour
+- vite-plugin-pwa en mode `generateSW`, `registerType: 'autoUpdate'`, enregistrement injecté (`registerSW.js`). Tous les fichiers (js, css, html, images, manifest) sont précachés : l'application s'ouvre hors-ligne après une première visite.
+- Le manifest est en français et prend ses couleurs dans les tokens (`theme_color` = `brand`).
+- Les icônes sont générées par `npm run icons` : 192, 512, maskable 512 et apple-touch.
+- **Mise à jour** : après un déploiement, le nouveau service worker s'active, mais la page ouverte garde l'ancienne version **jusqu'au prochain rechargement** (§11, n° 10).
+
+### §4.6 Hébergement
+Vercel, branché sur le dépôt GitHub privé :
+- preset Vite, commande `npm run build` (`tsc -b && vite build`), dossier `dist` ;
+- branche de production `main`.
+
+Aucune variable d'environnement. Aucune donnée personnelle n'est publiée : les données sont dans le navigateur de l'utilisateur.
+
+### §4.7 Tests et outillage
+- **Vitest + jsdom + Testing Library**. Configuration dans [`vite.config.ts`](../vite.config.ts) (`environment: 'jsdom'`, `setupFiles`).
+- [`src/test/setup.ts`](../src/test/setup.ts) : jest-dom, nettoyage après chaque test, et **correctif localStorage** pour Node ≥ 25 (§7.10).
+- [`src/test/fixtures.ts`](../src/test/fixtures.ts) (`makeSubject`, `makeFiche`, `makeDeadline`, `makeTeacher`, `makeData`) et [`src/test/store.ts`](../src/test/store.ts) (`resetStore`).
+- Deux familles de tests :
+  - tests unitaires des fonctions pures (`*.test.ts`) ;
+  - tests de parcours d'écran (`*Flow.test.tsx`, `HomePage.test.tsx`, `AppRoutes.test.tsx`), rendus via `MemoryRouter` + `AppRoutes`.
+- Lint : [`eslint.config.js`](../eslint.config.js). TypeScript : `tsconfig.app.json` (code) et `tsconfig.node.json` (configurations).
+
+---
+
+## §5 Modèle de données
+Source : [`src/lib/schemas.ts`](../src/lib/schemas.ts). Tous les objets sont **stricts** : un champ inconnu est refusé.
+
+### §5.1 Entités
+
+| Entité | Champs | Règles |
+|---|---|---|
+| `Subject` (matière) | `id`, `name`, `color`, `coef`, `teacherId?` | couleur `#RRGGBB` ; coef > 0 et ≤ 100 |
+| `TeacherProfile` (profil de prof) | `id`, `name`, `subjectId`, `expectations[]`, `pitfalls[]`, `methodNotes` (Markdown), `updatedAt` | un profil par matière, relié par `Subject.teacherId` |
+| `Chapter` (chapitre, V2.1) | `id`, `subjectId`, `number?`, `title`, `startDate?`, `contentMd` (cours complet), `status`, `lastReviewedAt?` | `number` entier de 0 à 99 (ordre de l'année) ; `status` comme les fiches |
+| `Fiche` | `id`, `subjectId`, `title`, `courseDate`, `contentMd`, `tags[]`, `status`, `lastReviewedAt?`, `chapterId?` | `status` : `a_revoir`, `moyen` ou `maitrise` ; `chapterId` = chapitre où elle est rangée (V2.1) |
+| `Deadline` (échéance) | `id`, `subjectId`, `title`, `type`, `date`, `startTime?`, `durationMin?`, `weight`, `ficheIds[]`, `chapterIds?` | `type` : `DS`, `composition`, `bac_blanc`, `oral`, `autre` ; `weight` : 1, 2 ou 3 ; `ficheIds` vide = toutes les fiches de la matière |
+| `BusySlot` (créneau fixe) | `id`, `weekday`, `start`, `end`, `kind`, `label`, `subjectId?` | `weekday` 1 (lundi) à 7 ; `kind` : `cours`, `sport`, `autre` ; `start` < `end` |
+| `ManualBlock` (indisponibilité ponctuelle) | `id`, `date`, `start`, `end`, `label` | `start` < `end` |
+| `Settings` (réglages) | `dayStart`, `dayEnd`, `maxMinutesPerDayWeek`, `maxMinutesPerDayWeekend`, `sessionMinMin`, `sessionMaxMin`, `baseMinutesPerFiche`, `lastExportAt?` | valeurs par défaut : 07:30, 21:30, 120, 240, 20, 45, 30 ; `dayStart` < `dayEnd` ; session min ≤ max |
+| `RevisionTask` (séance) | `id`, `deadlineId`, `ficheId?` ou `chapterId?` (exactement un des deux, V2.1), `date`, `start`, `end`, `pass`, `done`, `pinned?` | `pass` : 1, 2 ou 3 ; `pinned` = placée à la main, gardée par le planificateur |
+| `SlotException` (exception de créneau) | `id`, `slotId`, `date`, `action`, `start?`, `end?`, `label?` | `action` : `skip` (pas ce jour-là) ou `override` (autres horaires ce jour-là, `start` < `end`) ; une par créneau et par date |
+| `Holiday` (vacances) | `id`, `label`, `start`, `end` | bornes incluses ; les créneaux `cours` et `schoolDaysOnly` n'ont pas lieu pendant la période |
+| `CalendarEvent` (événement d'agenda) | `id`, `title`, `date`, `start?`, `end?`, `category`, `recurrence?`, `blocksRevision`, `subjectId?`, `done?`, `notes?` | `category` : `perso`, `rdv`, `sortie`, `anniversaire`, `devoir`, `autre` ; `recurrence` : `{ freq: weekly \| monthly \| yearly, until? }` ; `end` exige `start` ; un devoir = catégorie `devoir` |
+| `JournalEntry` (bilan du soir) | `id`, `date`, `text` | une entrée par date (`journal-AAAA-MM-JJ`) ; un texte vide la supprime |
+
+Ajouts de la phase 2 sur les entités existantes : `BusySlot.schoolDaysOnly?` (pas pendant les vacances, ex. trajet) et `BusySlot.weeks?` (`paire` / `impaire`) ; `Settings.referenceEvenWeek?` (un jour d'une semaine paire ; sans lui, une semaine paire fixe (lundi 2026-01-05) sert de référence : même parité que le numéro ISO jusqu'à fin 2026, alternance sans rupture ensuite).
+
+Chapitres (V2.1, `SCHEMA_VERSION` 8, 2026-11-25) : nouvelle collection `chapters` (vide au départ) ; `Fiche.chapterId?` range une fiche dans un chapitre ; `Deadline.chapterIds?` = chapitres au programme : non vide, l'échéance se révise **chapitre par chapitre** (§6.1), sinon par fiches comme avant ; une séance révise une fiche (`ficheId`) ou un chapitre entier (`chapterId`). Logique pure : [`chapters.ts`](../src/features/chapters/chapters.ts) (tri, libellé « Ch4 – … », programme suggéré depuis le dernier DS, cible d'une séance).
+
+Parité par numéro de semaine (`SCHEMA_VERSION` 7, 2026-11-25) : `Settings.parityByWeekNumber?` (booléen). Quand il vaut `true`, la parité suit le numéro de semaine ISO, alignée sur `referenceEvenWeek` (les semaines dont le numéro a la même parité que la référence sont paires) : après une année de 53 semaines, deux semaines de suite ont la même parité au Nouvel An, comme au lycée de Romain (« paire » le 14/12/2026 et le 04/01/2027). Absent = alternance chaque semaine, comme avant. Réglage : Paramètres → Calendrier scolaire → « Suivre le numéro de semaine » ; logique : `weekParity` et `referenceForParity` ([`dates.ts`](../src/lib/dates.ts)).
+
+Préférences du planificateur (P2-M6, `SCHEMA_VERSION` 6), toutes facultatives dans `Settings` : `dayStartWeekend?` (début de journée le samedi et le dimanche), `breakMin?` (pause entre deux séances), `afterSportMin?` (temps libre après chaque créneau de sport), `preferredWindow?` (`{ start, end }`, plage où les séances vont d'abord), `replanMissed?` (reproposer les séances manquées). Absentes = comportement d'avant.
+
+Format des valeurs : dates `YYYY-MM-DD` (vérifiées comme vraies dates), heures `HH:mm` sur 24 h, identifiants non vides (160 caractères maximum).
+
+Données dérivées, dans [`data.ts`](../src/store/data.ts) :
+- `AppData` regroupe les 12 collections (`subjects`, `teachers`, `chapters`, `fiches`, `deadlines`, `busySlots`, `manualBlocks`, `revisionTasks`, `slotExceptions`, `holidays`, `events`, `journal`) et `settings` : c'est ce qui est exporté.
+- `PlanMeta` = `{ generatedAt, alerts: { deadlineId, missingMin }[], fingerprint }` décrit la dernière génération du planning. Il est persisté mais **pas exporté**.
+
+### §5.2 Relations et suppressions en cascade ([`operations.ts`](../src/store/operations.ts))
+- **Supprimer une matière** supprime ses fiches, son profil de prof, ses échéances et les séances qui en dépendent ; les créneaux fixes et les événements qui la citaient perdent leur `subjectId`.
+- **Supprimer un créneau fixe** supprime ses exceptions.
+- **Supprimer une fiche** la retire du périmètre des échéances et supprime ses séances.
+- **Supprimer un chapitre** (V2.1) garde ses fiches (elles ne sont plus rangées), le retire du programme des échéances et supprime ses séances. Supprimer une matière supprime aussi ses chapitres.
+- **Supprimer une échéance** supprime ses séances.
+- **Enregistrer un profil de prof** remplit `Subject.teacherId` ; supprimer le profil le vide.
+- **Cocher une séance** marque aussi sa fiche ou son chapitre comme révisé aujourd'hui (`lastReviewedAt`) ; la décocher n'y touche pas.
+
+### §5.3 Identifiants
+- **Créés dans l'interface** : `newId(libellé)` donne un slug suivi de 8 caractères aléatoires (`histoire-geo-1a2b3c4d`), via [`ids.ts`](../src/lib/ids.ts).
+- **Importés** : on garde l'id fourni, ce qui rend l'import idempotent.
+- **Séances** : id déterministe `${deadlineId}__${ficheId}__p${pass}`, stable d'une régénération à l'autre.
+
+### §5.4 Persistance ([`migrations.ts`](../src/store/migrations.ts), [`useAppStore.ts`](../src/store/useAppStore.ts))
+- Zustand `persist` dans localStorage, sous la clé `dashboard-cours:v1`, avec `version: SCHEMA_VERSION` (actuellement **8** : 2 = exceptions et séances épinglées, 3 = vacances et parité, 4 = événements, 5 = journal, 6 = préférences du planificateur, 7 = parité par numéro de semaine, 8 = chapitres).
+- Sont enregistrées les données (`AppData`) et `planMeta` (`partialize`), jamais les actions.
+- `migrate(persisted, fromVersion)` repart des valeurs par défaut, reprend chaque collection présente, complète `settings`, valide `planMeta` et ignore les clés inconnues.
+- Une sauvegarde est un export JSON au format d'import (§6.2), nommé `dashboard-AAAA-MM-JJ.json`.
+- **Copie avant migration** : dès que la version enregistrée diffère de `SCHEMA_VERSION` (mise à jour, ou retour à une version plus ancienne du code), le contenu brut de la clé est d'abord copié dans `dashboard-cours:backup-before-migration` (`backupBeforeMigration`), avec sa date et ses versions. Une seule copie, remplacée par la suivante. Paramètres → Stockage l'indique et permet de la télécharger ; l'écran Importer sait la relire (forme `{ state, version }` convertie par `migrate`).
+- `navigator.storage.persist()` est demandé au lancement ([`main.tsx`](../src/main.tsx)) ; Paramètres → Stockage affiche s'il est accordé, et l'espace utilisé (alerte à 70 % d'environ 5 Mo).
+
+### §5.5 Faire évoluer le modèle sans perdre de données
+**Règles permanentes** (V1 → V2 → V3) : les données de Romain vivent dans son navigateur, à l'adresse de production. Tant que l'adresse, la clé et les migrations sont respectées, un déploiement n'y touche pas.
+- Ne **jamais** changer `STORAGE_KEY` (`dashboard-cours:v1`) ni l'adresse de production.
+- Tout changement de forme des données = nouvelle `SCHEMA_VERSION` + étape dans `migrate` + test. Ne **jamais** supprimer une ancienne étape de migration.
+- Un champ ajouté est optionnel ou reçoit une valeur par défaut ; une nouvelle collection démarre vide et se remplit par migration.
+- La refonte graphique (V2) ne touche **ni au store, ni aux schémas, ni à `persist`**.
+- Test figé : [`v1-backup.json`](../src/test/fixtures/v1-backup.json) (« V1, ne pas modifier », toutes les collections et tous les champs facultatifs) passe par `migrate`, par le store (forme `{ state, version }` écrite par Zustand) et par l'import ([`frozenBackup.test.ts`](../src/store/frozenBackup.test.ts)). Il doit rester vert à chaque jalon : s'il casse, on corrige le code, jamais la sauvegarde.
+
+Étapes :
+1. Ajouter le champ au schéma zod. De préférence **optionnel** ; s'il est obligatoire, la migration lui donne une valeur par défaut.
+2. Si la forme persistée change : incrémenter `SCHEMA_VERSION`, ajouter une étape `if (fromVersion < N)` dans `migrate`, et la tester (`store.test.ts`).
+3. Nouvelle collection :
+   - l'ajouter à `AppData`, `COLLECTION_KEYS` et `createEmptyData` ;
+   - créer ses opérations ;
+   - l'ajouter au schéma d'import (`importPayloadSchema`), à `buildExport`, à `applyImport` et à `checkReferences` ;
+   - mettre à jour les exemples de `docs/examples` et, si utile, `buildChatContext`.
+4. Le format d'import étant strict, toute évolution doit se refléter dans le schéma d'import, les exemples et la consigne du Projet Claude. Ajouter des champs optionnels reste compatible avec la v1 ; tout changement incompatible impose `version: 2` et une conversion (§14 Q11).
+
+---
+
+## §6 Algorithmes et contrats
+
+### §6.1 Le planificateur ([`planner.ts`](../src/features/planner/planner.ts))
+
+> ⚠ **À retirer de l'interface** (décision du 2026-11-29, P2-M17, V2.4) : Romain ne veut plus de séances planifiées ni d'horaires de révision (§13). Cette section décrit le planificateur **tel qu'il est aujourd'hui**. Le code et les données (`revisionTasks`, préférences du planificateur) sont conservés : aucune donnée n'est supprimée (§5.5).
+Fonction pure et déterministe, sans React, sans horloge ni hasard : `generatePlan(input) → { tasks, alerts }`.
+- **Entrée** : `PlanInput` = `today`, `now?` (heure actuelle `HH:mm`), `deadlines`, `fiches`, `subjects`, `busySlots`, `manualBlocks`, `settings`, `existingTasks`.
+
+**Unités de révision (V2.1)** : une échéance dont `chapterIds` n'est pas vide se révise **chapitre par chapitre** (un chapitre compte pour `CHAPTER_FACTOR` = 2 fiches dans le calcul des durées, toujours bornées par les séances min. et max.) ; sinon, par fiches comme avant. Ids stables : `<échéance>__<fiche>__p<passe>` et `<échéance>__chapitre-<chapitre>__p<passe>`. Les empreintes du planning ne changent pas tant qu'aucun chapitre n'existe.
+
+**Règles (SPEC §6, et ce que le code fait en plus)**
+1. **Temps libre d'un jour** : fenêtre `[dayStart, dayEnd]`, moins :
+   - les créneaux fixes de ce jour de la semaine ;
+   - les indisponibilités de la date ;
+   - la plage des échéances qui ont une heure (60 min par défaut si la durée manque).
+
+   Aujourd'hui, la fenêtre commence à `now` arrondi aux 5 minutes suivantes. On garde les trous d'au moins `sessionMinMin`.
+   Préférences (P2-M6) : le samedi et le dimanche, la fenêtre commence à `dayStartWeekend` s'il est réglé ; un créneau de sport occupe `afterSportMin` minutes de plus.
+2. **Passes** (`planPasses`) :
+   - cibles J-7, J-3 et J-1, gardées si elles ne sont pas passées ; au minimum une passe, aujourd'hui, si l'échéance est aujourd'hui ;
+   - les passes déjà traitées (séances conservées, règle 7) sont sautées ;
+   - les passes restantes sont **renumérotées** et placées sur les dernières cibles possibles. Par exemple, à 5 jours d'une échéance : passe 1 à J-3 et passe 2 à J-1. Ainsi la première révision d'une fiche dure toujours une passe complète.
+3. **Durée** (`passDuration`) : `baseMinutesPerFiche` × facteur du statut (à revoir 1,5 ; moyen 1 ; maîtrisée 0,5) × part de la passe (100 %, 60 %, 40 %), arrondie à 5 minutes et bornée entre `sessionMinMin` et `sessionMaxMin`.
+4. **Priorité** : score = `weight × coef / max(1, jours restants)`. Tri par date cible croissante, puis score décroissant, puis id.
+5. **Placement glouton** : jour cible d'abord, puis les jours précédents jusqu'à aujourd'hui.
+   - Jamais après l'échéance ; le jour même, seulement avant son heure de début.
+   - Plafond quotidien (semaine ou week-end), aucun chevauchement.
+   - **Premier créneau libre de la journée** (placement au plus tôt), d'abord dans `preferredWindow` si elle est réglée, puis dans le reste de la journée.
+   - `breakMin` minutes restent libres avant et après chaque séance déjà placée.
+   - Deux tours : d'abord en étalant les passes d'une même fiche sur des jours différents, puis en acceptant le même jour.
+   - Une passe n'est jamais placée avant la passe précédente de la même fiche pour la même échéance (ni avant sa fin si c'est le même jour).
+6. **Alertes** : les minutes qui n'ont pas pu être placées, totalisées par échéance (`{ deadlineId, missingMin }`).
+7. **Régénération** :
+   - les séances faites, passées, ou commencées avant `now` sont **verrouillées** (`isLockedTask`) : conservées telles quelles, elles occupent leur créneau, comptent dans le plafond, et leur passe n'est pas recréée ;
+   - toutes les autres sont recalculées ;
+   - avec `replanMissed`, une séance **manquée** (jour passé, ou finie avant `now`, non faite, non épinglée) d'une échéance encore à venir n'est plus verrouillée : sa passe est replanifiée (même id, nouveau créneau). Les séances manquées d'une échéance passée restent dans l'historique ;
+   - les séances futures d'une échéance supprimée disparaissent.
+
+**Fonctions utilitaires exportées** : `taskId`, `buildPlanInput`, `groupByDate`, `daySummary`, `nextSession`, `activeAlerts` (alertes des échéances encore à venir), `deadlinesWithoutFiches`, `planFingerprint`.
+- `planFingerprint` est une empreinte FNV-1a des seules données utiles au planning : échéances ; id, matière et statut des fiches ; coefficients ; horaires des créneaux et des indisponibilités ; réglages sauf `lastExportAt`. Si elle a changé depuis la dernière génération, l'interface propose de régénérer.
+
+**Tests** : [`planner.test.ts`](../src/features/planner/planner.test.ts) couvre les 8 cas exigés par la SPEC §6 (pas de chevauchement, plafonds, rien après l'échéance, alertes, déterminisme, séances faites conservées, échéance le lendemain, aucune fiche), ainsi que l'heure actuelle, l'ordre des passes, l'étalement, le périmètre et la priorité.
+
+### §6.2 Le format d'import / export `dashboard-import` v1 ([`importFormat.ts`](../src/features/importer/importFormat.ts))
+**Schéma** (`importPayloadSchema`, strict) : `format: "dashboard-import"`, `version: 1`, `createdAt?`, puis, toutes optionnelles, les listes `subjects`, `teachers`, `fiches`, `deadlines`, `busySlots`, `manualBlocks`, `revisionTasks`, `slotExceptions`, `holidays`, `events`, `journal`, ainsi que `settings?` (champs additifs de la phase 2, toujours en `version: 1`, §14 Q11). Les id doivent être uniques dans chaque liste.
+
+**Lecture (`parseImport`)**
+1. Taille maximale de 5 Mo (la taille du stockage du navigateur : une sauvegarde complète doit toujours passer).
+2. **Extraction du bloc** (`extractJson`) : si un bloc de code (``` ```json ```) est présent, on prend son contenu. La balise de fermeture doit être en début de ligne, ce qui ignore les ``` contenus dans une fiche. Sinon, on prend du premier `{` au dernier `}`. Le BOM éventuel est ignoré.
+3. **Erreurs JSON** expliquées en français, avec ligne et colonne ; un bloc coupé donne « JSON incomplet ».
+4. **Erreurs de schéma** lisibles (`describeIssuePath`, `formatImportIssues`), par exemple « Fiche n°2 « Japon » › date du cours : Date inexistante (fiches[1].courseDate) ». Un champ absent donne « Champ obligatoire manquant » (réglage `customError` de zod dans `schemas.ts`).
+
+**Application (`applyImport`)**
+- Création ou mise à jour par id ; **aucune suppression**.
+- Le lien matière → prof est conservé si la matière importée n'a pas de `teacherId`.
+- Option `keepProgress` : garde le statut et `lastReviewedAt` des fiches existantes. Elle est cochée par défaut dans l'écran.
+
+**Aperçu (`previewImport`)**
+- Chaque élément est marqué nouveau, mis à jour ou inchangé (comparaison indépendante de l'ordre des clés).
+- Résumé « Fiches : 3 ajouts, 1 mise à jour, 2 sans changement ».
+- Les paramètres ne sont dits « remplacés » que s'ils changent vraiment.
+- Avertissements (échéance déjà passée, fiche vide) et nombre de fiches dont le statut diffère.
+- **Liens cassés** (`checkReferences`, par exemple une fiche qui vise une matière inconnue) : ils **bloquent** l'import.
+- `nothingToDo` : réimporter le même bloc ne change rien.
+
+**Export (`buildExport`)** : sauvegarde complète au même format, y compris `revisionTasks` et `settings` mais sans `planMeta`.
+
+### §6.3 Le contrat avec le chat Claude
+- La **consigne** à coller dans les instructions du Projet Claude est dans [`prompts-et-consignes/01-consigne-projet-claude.md`](prompts-et-consignes/01-consigne-projet-claude.md) : un seul bloc ```json, champs autorisés, règles sur les id, les dates et le Markdown.
+- Le **contexte** (`buildChatContext`, [`chatContext.ts`](../src/features/importer/chatContext.ts)) est un texte à copier depuis l'écran Importer. Il liste les matières (id, coefficient, prof), les profils, les 60 fiches les plus récentes (id, titre, matière, statut) et les échéances à venir (id, périmètre). Il est à coller avant chaque demande au chat.
+- **Boucle de correction** : quand un bloc est refusé, le bouton « Copier les erreurs pour Claude » prépare un message à recoller dans le chat.
+
+- **Demander conseil (V2.1-d)** : la carte « Demander conseil à Claude » copie le contexte, puis un **bilan d'activité** (`buildActivityReport`, pur et testé) : séances faites et manquées des 14 derniers jours (par matière), séances manquées à rattraper, chapitres jamais révisés ou pas depuis 14 jours, préparation des 6 prochaines échéances (programme, maîtrise, séances faites), planning des 7 prochains jours et 3 derniers bilans du soir (500 caractères chacun), suivis d'une question prête (« Que réviser ce soir ? », « Bilan de la semaine », « Préparer la prochaine échéance »). Rien n'est envoyé : l'utilisateur colle le texte dans son Projet. Un accès direct de Claude aux données demandera un serveur (V3).
+
+### §6.4 Le Markdown ([`markdown.ts`](../src/lib/markdown.ts) et [`Markdown.tsx`](../src/ui/Markdown.tsx))
+- Parseur maison : il produit un arbre, ensuite rendu en éléments React. **Aucun HTML brut** n'est interprété : `<script>` reste du texte.
+- **Pris en charge** :
+  - titres, paragraphes, gras, italique (sans confondre `2 * 3` ou `snake_case`), code ;
+  - liens, seulement en `http(s)` et `mailto` ;
+  - listes à puces et numérotées (avec profondeur d'indentation), citations, blocs de code, séparateurs, tableaux ;
+  - caractères échappés ;
+  - **formules LaTeX** (V2.1) : `$…$` ou `\(…\)` dans le texte, `$$…$$` ou `\[…\]` pour une formule centrée (sur une ou plusieurs lignes), chimie avec `\ce{…}`. « 5 $ » et `\$` restent du texte ; rien n'est lu comme formule dans le code.
+- **Rendu des formules** ([`MathTex.tsx`](../src/ui/MathTex.tsx)) : KaTeX (+ `mhchem`) et sa feuille de style sont chargés au premier affichage d'une formule (morceau séparé, en précache pour le hors-ligne). Seule exception à « aucun HTML » : le balisage produit par KaTeX lui-même, avec `trust: false` (pas de `\href`, `\url` ni commande HTML) ; jamais le HTML d'une fiche. Sortie HTML + MathML (lecteurs d'écran). Avant le chargement, la source TeX reste lisible.
+- **Import** : en JSON, un antislash simple abîme une formule sans erreur (`\frac` devient un saut de page + « rac »). L'aperçu d'import le signale (`hasBrokenFormula`) et une erreur JSON d'échappement l'explique ; la consigne du chat demande des antislashs doublés.
+- **Non pris en charge** : images, listes complexes à plusieurs paragraphes (§11, n° 7).
+
+### §6.5 Exemples et leur test
+[`docs/examples`](examples) contient :
+- cinq blocs valides à importer dans l'ordre (`01` matières et prof, `02` fiches du soir et DS, `03` mise à jour, `04` emploi du temps et réglages, `05` agenda et vacances) ;
+- un bloc volontairement faux (`erreurs-exemple.json`).
+
+Les id commencent par `exemple-` pour ne jamais écraser de vraies données. [`examples.test.ts`](../src/features/importer/examples.test.ts) les charge (`import.meta.glob`) et vérifie qu'ils restent valides et cohérents.
+
+### §6.6 Autres logiques pures
+
+| Module | Fonctions |
+|---|---|
+| [`deadlines.ts`](../src/features/deadlines/deadlines.ts) | `countdown` (« J-5 », « Demain », « Aujourd'hui », « Passée » ; rouge à 3 jours ou moins, orange à 7 ou moins), `splitDeadlines`, `scopeFiches`, `describeScope`, `formatTimeAndDuration` |
+| [`schedule.ts`](../src/features/schedule/schedule.ts) | `dayItems` (éléments d'un jour pour la grille), `gridRange` (heures affichées), `layoutLanes` (éléments qui se chevauchent placés côte à côte), `sortBusySlots`, `sortManualBlocks`, libellés (jours, types, passes) |
+| [`fiches.ts`](../src/features/fiches/fiches.ts) | `STATUS_LABELS`, `STATUS_TONES`, `sortFiches`, `createFiche`, `countByStatus` |
+| [`subjects.ts`](../src/features/subjects/subjects.ts) | `SUBJECT_COLORS` (8 pastels), `pickSubjectColor`, `sortSubjects` |
+| [`backup.ts`](../src/lib/backup.ts) | `needsBackupReminder` (7 jours), `requestPersistentStorage` |
+| [`dates.ts`](../src/lib/dates.ts) | dates locales, `addDays`, `weekdayOf`, `startOfWeek`, formats français (« mardi 1er décembre 2026 ») |
+| [`time.ts`](../src/lib/time.ts) | `toMinutes`, `fromMinutes`, `formatMinutes` (« 1 h 30 »), `overlaps`, `subtractIntervals` |
+| [`text.ts`](../src/lib/text.ts), [`ids.ts`](../src/lib/ids.ts), [`color.ts`](../src/lib/color.ts) | `capitalizeFirst`, `parseLines`, `parseTags` ; `slugify`, `newId` ; `contrastRatio` (WCAG) |
+
+---
+
+## §7 Règles de code et qualité
+
+### §7.1 Langue et nommage
+- Interface en **français** ; code, noms de fichiers, variables et messages de commit en **anglais**.
+- Composants en `PascalCase.tsx` ; logique pure en `camelCase.ts` ; tests à côté du fichier testé (`x.test.ts`, `XFlow.test.tsx`).
+
+### §7.2 Structure et responsabilités
+- `src/app` : routes, layout, pages globales.
+- `src/features/<domaine>` : la logique pure du domaine (`<domaine>.ts`) et ses écrans.
+- `src/lib` : fonctions pures partagées ; `src/store` : données et opérations ; `src/ui` : composants génériques et tokens.
+- **Aucune logique métier dans les composants** : calculs, tris, règles et formats vivent dans des fonctions pures testées ; les composants assemblent et affichent.
+- Les **schémas zod sont la source des types** ; on ne redéclare pas un type à la main.
+- **Toute modification de données passe par une opération pure** de [`operations.ts`](../src/store/operations.ts), exposée comme action du store.
+
+### §7.3 Données, dates et heures
+- Dates en chaîne locale `YYYY-MM-DD`, heures en `HH:mm` ; **jamais** de `Date` sérialisée en UTC. Fuseau Europe/Paris, semaine du lundi au dimanche, format 24 h.
+- Les heures se calculent en minutes ([`time.ts`](../src/lib/time.ts)) et les jours avec les fonctions de [`dates.ts`](../src/lib/dates.ts) (passages à l'heure d'été et d'hiver compris).
+- Toute évolution du modèle suit §5.5 : schéma, migration, import, exemples, tests. Ses **règles permanentes** (clé de stockage, migrations jamais supprimées, champs optionnels, V2 sans toucher au store, test figé) ne se négocient pas.
+
+### §7.4 UI, design et accessibilité
+- Couleurs, rayons, ombres et police **uniquement via les tokens** ([`tokens.ts`](../src/ui/tokens.ts), exposés par [`tailwind.config.ts`](../tailwind.config.ts)) : aucune couleur en dur dans les écrans, à part celles des matières choisies par l'utilisateur.
+- Réutiliser les composants de `src/ui` (§9.2) et les classes partagées ([`styles.ts`](../src/ui/styles.ts)).
+- Ne pas empiler deux classes Tailwind qui règlent la même propriété : c'est l'ordre du CSS qui gagnerait. Passer par une variante du composant (par exemple `tone` de `Card`).
+- Markdown : rendu par `Markdown` uniquement, **jamais de HTML brut**.
+- **Accessibilité** :
+  - chaque champ a un libellé (`Field`), chaque bouton icône un `aria-label` ;
+  - focus visible ;
+  - contrastes d'au moins 4,5:1 (3:1 pour les éléments d'interface), vérifiés **dans les deux thèmes** par [`tokens.test.ts`](../src/ui/tokens.test.ts) : ajouter la paire de couleurs au test quand on en crée une ;
+  - tout nouvel écran se relit en clair et en sombre ; une couleur de matière s'affiche toujours via `subjectDisplay` ;
+  - régions nommées (`aria-labelledby`) ;
+  - pas d'action disponible seulement à la souris ;
+  - respect de « mouvement réduit ».
+- **États vides** : toujours un message et une action.
+
+### §7.5 Dépendances
+**Aucune nouvelle dépendance sans l'accord de Romain.** La demande précise : quoi, pourquoi, poids, et l'alternative maison. La stack de §4.1 est décidée.
+
+### §7.6 Tests
+- Toute logique pure est testée (Vitest), avec les fixtures de [`fixtures.ts`](../src/test/fixtures.ts).
+- Chaque écran a au moins un test de parcours : `resetStore(...)`, rendu `MemoryRouter` + `AppRoutes`, interactions avec `fireEvent`, vérifications dans le store et à l'écran.
+- Préférer `getByRole` et `getByLabelText` (ils servent aussi de test d'accessibilité).
+- Le presse-papiers se simule avec `navigator.clipboard` (voir [`ImportFlow.test.tsx`](../src/features/importer/ImportFlow.test.tsx)) ; les changements du store faits hors événement se placent dans `act()`.
+- Les tests qui dépendent de la date utilisent des dates relatives (`addDays(todayLocal(), n)`) ou une date fixe passée en paramètre aux fonctions pures.
+
+### §7.7 Définition de « terminé »
+1. `npm run lint`, `npm run test` et `npm run build` passent. Le résultat tient en une ligne dans le compte rendu.
+2. Toute interface est vérifiée dans le navigateur : `npm run build`, puis la préversion locale (`npm run preview`, port 4173). Les données de test ne vont **qu'en local** et sont effacées ensuite.
+3. La documentation est à jour (§0.3).
+4. Un commit (§7.8). Compte rendu de 3 lignes maximum : ce qui est fait, ce qui reste.
+
+### §7.8 Git
+- **Un commit par jalon**, message court, en anglais, à l'impératif (« Add M5 revision planner and planning screen »), terminé par la ligne d'attribution demandée par l'outil.
+- `git push` **seulement quand Romain le demande** : pousser sur `main` met le site en ligne.
+- Aucun secret ni aucune donnée personnelle dans le dépôt (§8.3).
+
+### §7.9 Recette : ajouter un module ou une entité
+1. Schéma zod et type dans [`schemas.ts`](../src/lib/schemas.ts).
+2. Collection dans [`data.ts`](../src/store/data.ts), opérations pures et tests, action du store.
+3. Migration si la forme persistée change (§5.5).
+4. Import et export : `importPayloadSchema`, `applyImport`, `checkReferences`, `buildExport` ; un exemple dans `docs/examples` ; la consigne du Projet Claude si le chat doit produire ces données.
+5. Logique pure du domaine dans `src/features/<module>/<module>.ts`, avec ses tests.
+6. Écran(s), route dans [`AppRoutes.tsx`](../src/app/AppRoutes.tsx), entrée dans [`navigation.ts`](../src/app/navigation.ts), test de parcours.
+7. Mise à jour de ce document (§3, §5, §12, §16).
+
+### §7.10 Pièges connus
+- **Node absent du PATH** sous Windows : Node est installé dans `C:\Program Files\nodejs`, mais une session ne le voit pas toujours. En PowerShell : `$env:Path = "C:\Program Files\nodejs;" + $env:Path`.
+- **localStorage en test** : Node ≥ 25 fournit son propre `localStorage` (inutilisable sans fichier), qui masque celui de jsdom. C'est corrigé dans [`setup.ts`](../src/test/setup.ts). Le message `ExperimentalWarning: localStorage is not available` dans la sortie des tests est sans conséquence.
+- **Service worker** : après un déploiement, ou en préversion locale, l'ancienne version reste servie jusqu'au rechargement. Pour vérifier en local : désinscrire le service worker et vider les caches, ou recharger deux fois.
+- **Production** : ne **jamais** écrire de données de test sur https://dashboard-cours.vercel.app, car ce sont les vraies données de Romain dans son navigateur. Pour vérifier un déploiement en lecture seule : `fetch('/index.html?v=' + Date.now())` contourne le cache du service worker.
+- **Animations** : les cartes apparaissent en fondu ; une capture d'écran prise trop tôt montre une page presque vide (attendre environ 0,5 s).
+- **Git** : le premier `git push` ouvre une connexion GitHub dans le navigateur (Git Credential Manager) et doit être lancé dans le terminal de l'utilisateur. Ensuite, il fonctionne aussi en mode non interactif. Les avertissements « LF will be replaced by CRLF » sont normaux sous Windows.
+- **npm 11** peut afficher un avertissement `install-scripts` pour `esbuild` : sans conséquence pour le build.
+- **Caractères invisibles** : un BOM littéral collé dans une expression régulière est refusé par ESLint (`no-irregular-whitespace`). Utiliser `charCodeAt(0) === 0xfeff`.
+
+---
+
+## §8 Règles de collaboration Romain ↔ Claude
+
+### §8.1 Communication
+- Réponses en **français**, **concises**, sans récapitulatif inutile.
+- **Messages dictés à la voix** : interpréter les erreurs de transcription (« MC » pour « M6 », « Mass P1 » pour « Spé 1 », « SP1 » pour « Spé 1 »…). Reformuler seulement si le doute est réel.
+- En cas d'ambiguïté sur le produit : **une seule question courte** plutôt que deviner. Pour une simple donnée, choisir une valeur raisonnable, l'annoncer clairement et la rendre facile à corriger.
+- Romain suit souvent à distance (téléphone) : les questions doivent se lire seules, avec leurs choix.
+
+### §8.2 Déroulé d'un jalon
+1. Lire [`conception-resume.md`](conception-resume.md), puis les sections utiles d'ici.
+2. **Plan court** et attente du « ok » pour un jalon non trivial. **En mode autonomie** (« enchaîne », « fais-le ») : plan en une ligne, puis on avance. Notification seulement en cas de blocage ou de décision produit.
+3. Écrire d'abord la logique pure et ses tests, puis l'interface.
+4. Vérifier selon la définition de « terminé » (§7.7).
+5. Mettre à jour la documentation (§0.3), faire le commit, et pousser seulement sur demande.
+6. Compte rendu final : ce qui est fait, ce qui n'est pas vérifié, et la prochaine décision à prendre.
+
+Plusieurs jalons peuvent s'enchaîner dans une même session (un commit chacun).
+
+### §8.3 Données personnelles
+- Les données réelles (emploi du temps, horaires, échéances, sport) **ne vont jamais dans le dépôt**. Elles vivent dans un **fichier d'import hors dépôt** (dossier `Documents\dashboard-cours-donnees` du PC), validé avec l'importeur de l'application (`parseImport` + `previewImport`) avant d'être transmis.
+- Les exemples du dépôt utilisent des données fictives (`exemple-…`).
+- Pas de nom d'établissement, d'adresse, d'e-mail ni de numéro dans la documentation.
+
+### §8.4 Mise en production
+1. Travail sur une **branche** (jamais directement sur `main`), poussée sur GitHub, avec une pull request vers `main`.
+2. Vercel publie un **aperçu** de la branche (lien « Preview » dans la PR). **Chaque aperçu Vercel et chaque `localhost` a son propre stockage, vide** : pour essayer une nouvelle version avec ses données, Romain importe sa dernière sauvegarde dans l'aperçu (et n'y saisit rien d'important).
+3. **Avant chaque merge** : Romain exporte une sauvegarde depuis le site de production (rappelé dans chaque PR).
+4. Romain merge la PR ; Vercel met `main` en ligne en environ une minute. En production, **rien à refaire** : c'est la même adresse, donc le même stockage ; une migration éventuelle se fait toute seule au lancement, après une copie de sécurité (§5.4).
+5. Sur le téléphone, l'application annonce « Nouvelle version disponible » : recharger quand la saisie est finie.
+
+### §8.5 Modèle de prompt pour lancer un jalon
+```
+Lis docs/conception-resume.md, puis conception §<sections utiles>.
+Fais le jalon P2-M<n> (conception §12).
+Mode : autonomie (plan en une ligne) | plan d'abord, attends mon ok.
+Termine par lint, test, build, la mise à jour de la doc et un commit[, puis pousse sur main].
+```
+Pour les missions de la feuille de route (§12), c'est le prompt détaillé de §8.6 qui s'applique, pas ce modèle court.
+
+### §8.6 Une mission = une session Claude Code (règle du 2026-11-29)
+**Règle.** Chaque mission du tableau §12 se fait dans **sa propre session Claude Code**, lancée avec un prompt dédié. Quand Romain demande le prompt d'une mission dans un chat normal, Claude écrit un **prompt très détaillé**, pensé pour que Claude Code conçoive et réalise la mission le plus efficacement possible, que Romain n'a qu'à **coller tel quel** dans une nouvelle session. Le prompt est donné en un seul bloc (en fichier joint s'il est long), précédé de la commande de titre (voir ci-dessous). Claude le range aussi dans `docs/prompts-et-consignes/` (numéro suivant) et l'ajoute à l'index du `README.md` de ce dossier, comme pour `06-prompt-v2-refonte.md`.
+
+**Titre de session** : `Mission M<n> V<version>`, avec `<n>` le numéro du jalon (P2-M14 donne `M14`) et `<version>` la version de §12 (`V2.2`). Exemples : `Mission M14 V2.2`, `Mission M17 V2.4`, `Mission M10 V2.7`. Les missions qui sortent ensemble (P2-M17 et P2-M18 ; P2-M20 à P2-M22) peuvent partager une session : `Mission M17-M18 V2.4`. Les titres de toutes les missions sont en §12.1.
+- **La première ligne du prompt est ce titre**, et sa première instruction demande à Claude Code d'appliquer ce titre à la session s'il en a le moyen.
+- **Limite connue** : au 2026-11-29, `/rename` est une commande que l'utilisateur tape lui-même ; Claude Code ne peut pas la lancer à sa place (à revérifier, la fonction évolue). Un prompt collé ne garantit donc pas le titre. Pour qu'il soit exact : taper `/rename Mission M14 V2.2` dans la session **avant** de coller le prompt, ou lancer `claude -n "Mission M14 V2.2"` sur le PC. Le chat Claude écrit cette commande, prête à copier, juste au-dessus du prompt.
+
+**Contenu minimal du prompt** (dans cet ordre) :
+1. **Titre** de session (première ligne).
+2. **Réglage de la session** à choisir avant de coller : modèle et effort de §12.1, et où la lancer (PC pour vérifier l'interface, cloud sinon).
+3. **À lire** : `CLAUDE.md`, `docs/conception-resume.md`, puis la liste exacte des sections de `conception.md` utiles à la mission.
+4. **Objectif, périmètre et hors-périmètre** : la ligne de la mission en §12, avec les mots de Romain.
+5. **Décisions déjà prises et questions ouvertes** qui concernent la mission (§13, §14) ; au besoin, UNE question courte.
+6. **Règles sur les données** : `SCHEMA_VERSION`, migration, test figé `frozenBackup.test.ts`, format d'import et consigne du Projet « Cours - App » (§5.5, §12).
+7. **Plan par étapes**, avec la logique pure et ses tests avant l'interface, un commit par étape.
+8. **Critères d'acceptation et vérifications** : `npm run lint`, `npm run test`, `npm run build`, captures d'écran à 390 px et 1280 px dans les deux thèmes, et ce qui ne peut pas être vérifié sans Romain.
+9. **Environnement et Git** : branche, pull request vers `main`, aperçu Vercel, pas de merge sauf demande de Romain (§8.4).
+10. **Documentation** : statut en §12, journal en §16, résumé, et §3, §11, §13, §14 si besoin (§0.3).
+11. **Compte rendu final** : ce qui est fait, ce qui n'est pas vérifié, ce que Romain doit regarder (téléphone compris), la prochaine décision à prendre.
+
+---
+
+## §9 Design system
+
+### §9.1 Direction artistique et tokens ([`tokens.ts`](../src/ui/tokens.ts)) — V2
+**Identité** (décision de Romain du 2026-11-24, pendant la mission : « j'aime les tons bleu et rouge, ne pas les dissocier, un peu de violet pour ne pas faire trop brut ») : un dégradé **bleu → violet → rouge** (`brandStops`) pour la marque (logo, boutons principaux, barres et anneaux, bandeau d'accueil). En sombre, un noir profond à peine teinté d'indigo ; en clair, un blanc froid légèrement lavande, des surfaces en verre léger (reflet vertical, sans flou) et un indigo très foncé pour les titres et le bandeau. Le **rouge de la marque** (framboise, `accent-strong`) reste distinct du **rouge d'urgence** (vermillon, `danger`) : le premier vit dans les dégradés et les reflets, le second signale seul J-3, « À revoir » et les erreurs. Pas de bordure colorée collée au bord d'une carte, pas d'emoji.
+
+**Thèmes** : clair et sombre, choisis à la main (bouton dans la navigation et dans Paramètres). **Défaut à la première visite : sombre** (`DEFAULT_THEME` dans [`theme.ts`](../src/lib/theme.ts), une ligne). Mémorisé dans `dashboard-cours:theme`, hors du store et des exports. Un script en ligne (généré depuis `theme.ts` par `vite.config.ts`) pose `data-theme`, `color-scheme` et `theme-color` avant le premier affichage.
+
+**Mécanique** : chaque couleur est une variable CSS `--c-<nom>` en canaux RGB (`15 31 26`), définie sur `:root` (clair) et `[data-theme="dark"]` par `tailwind.config.ts` à partir de `lightColors` et `darkColors`. Les classes Tailwind gardent leurs opacités (`bg-danger-soft/40`). Dégradés et ombres sont aussi des variables (`--gradient-brand`, `--gradient-hero`, `--gradient-page`, `--shadow-card`, `--shadow-pop`, `--shadow-glow`).
+
+| Token | Clair | Sombre | Usage |
+|---|---|---|---|
+| `background` | `#f4f5fa` | `#07080e` | fond de page (+ deux halos statiques bleu et rouge, `--gradient-page`) |
+| `surface-sunken` | `#eceef6` | `#0a0b13` | champs, en-têtes de tableau, survol de ligne |
+| `surface` | `#fdfdff` | `#0e1019` | cartes |
+| `surface-raised` | `#ffffff` | `#151826` | menus, fenêtres, popovers |
+| `border` / `border-strong` | `#dfe2ee` / `#80869e` | `#1c2031` / `#646b88` | filets décoratifs / contour des champs (3:1) |
+| `text` / `muted` | `#11131f` / `#555b73` | `#e9ebf5` / `#9298b0` | texte principal / secondaire |
+| `brand` | `#141a3d` | `#f2f3fc` | titres, logo |
+| `primary` / `primary-strong` | `#3048c9` (bleu) / `#6a3fd1` (violet) | `#8ea6ff` / `#b896ff` | liens, actifs, dégradé |
+| `primary-soft` / `primary-foreground` | `#e3e8ff` / `#ffffff` | `#151d3d` / `#080a18` | fonds actifs / texte sur le dégradé |
+| `accent` / `accent-strong` | `#ffe0e6` / `#c42350` | `#351421` / `#ff7d9b` | rouge de la marque : fond doux (jour courant, sport) / texte et reflets |
+| `danger`, `warning`, `success` (+ `-soft`) | `#b42318`, `#8a4b0f`, `#17663f` | `#ff8b7b`, `#f2bf66`, `#62dc98` | urgence (vermillon), avertissement, réussite |
+| `event-*` (+ `-soft`) | inchangés (« autre » en gris froid) | pastels clairs sur fonds sombres | catégories de l'Agenda |
+| `scrim`, `subject-fallback` | `#141a3d`, `#b9bdd0` | `#000000`, `#646a84` | voile des fenêtres, matière inconnue |
+| `brandStops` | `#2f4fd8` → `#6a3fd6` → `#c8234e` | `#7d97ff` → `#a98bff` → `#ff7b98` | dégradé de marque (texte des boutons testé sur chaque étape) |
+| `hero` | — | `muted` `#b8bdd3` | bandeau toujours sombre : texte secondaire lisible sur le halo rouge |
+
+- **Couleurs des matières** : ce sont des données (hex libres), jamais modifiées. `subjectDisplay(hex, thème)` ([`color.ts`](../src/lib/color.ts)) calcule la couleur affichée (éclaircie en sombre si elle est trop foncée, assombrie en clair si elle est presque blanche), son texte lisible et une teinte douce.
+- **Police** : **Manrope** variable (200 à 800), auto-hébergée (`@fontsource-variable/manrope`, fichier latin seul, 25 ko, en précache). Grotesque géométrique aux ouvertures larges, très lisible en petit, chiffres tabulaires (`tnum`) pour tous les nombres. `œ` et `’` inclus.
+- **Échelle typographique** : `text-display` 36 px (bandeau), `text-title` 28 px (titres de page), `text-heading` 17 px (titres de carte), `text-sm` 14 px (texte), `text-caption` 12 px, `text-overline` 11 px en capitales espacées.
+- **Formes** : rayons `card` 1,25 rem, `control` 0,75 rem, `pill` ; filets d'un pixel peu contrastés ; ombres douces en clair, profondes et noires en sombre, avec un reflet d'un pixel en haut des surfaces.
+- **Contrastes** : [`tokens.test.ts`](../src/ui/tokens.test.ts) teste chaque paire texte / fond dans les deux palettes (4,5:1) et les éléments d'interface (3:1).
+
+### §9.2 Composants de [`src/ui`](../src/ui)
+Les interfaces de la V1 sont conservées (les écrans ont suivi sans changement d'API) ; quelques propriétés facultatives ont été ajoutées.
+
+| Composant | Rôle et règles d'usage |
+|---|---|
+| `Button` | variantes `primary` (dégradé de marque, halo au survol), `secondary`, `danger`, `ghost` ; se presse (0,98) ; `type="button"` par défaut ; icône + texte, ou `aria-label` si l'icône est seule |
+| `Card` | carte « verre » (`.surface-card`) qui rejoint la cascade de sa page, avec un reflet qui suit le pointeur ; `tone`, `flush`, `interactive` (se soulève de 2 px) ; nommer la région avec `aria-labelledby` |
+| `Badge` | étiquette en pilule ; tons `neutral`, `primary`, `success`, `warning`, `danger` |
+| `Field` | libellé + champ + aide ou erreur (`role="alert"`) ; tous les champs passent par lui ; `inputClass` pour le champ |
+| `EmptyState` | icône **ou illustration** (`art`), titre, texte, action : obligatoire pour toute liste vide |
+| `PageHeader` | titre `h1` (`text-title`), sous-titre, actions, lien retour ; règle `document.title` |
+| `Markdown` | seul rendu autorisé pour les fiches et les notes (titres en couleur de marque, citations, tableaux et code sur `surface-sunken`) |
+| `ConfirmDialog`, `ChoiceDialog` (+ `DialogFrame`) | fenêtres sur voile `scrim`, qui « poppent » ; en bas de l'écran sur téléphone |
+| `ContextMenu`, `FloatingPanel`, `Toaster` | couches flottantes sur `surface-raised` avec `shadow-pop` ; le toast passe au-dessus de la barre du bas |
+| `ThemeToggle`, `ThemeSwitch` | bouton unique (`aria-pressed` = sombre) dans la navigation ; choix « Clair / Sombre » dans Paramètres |
+| `Stagger`, `StaggerItem` | cascade d'apparition (§9.4) ; `Layout` enveloppe chaque écran dans un `Stagger` remonté à chaque changement de page |
+| `AnimatedNumber` | compte depuis 0 (0,8 s) ; lecteurs d'écran : valeur finale seulement |
+| `AnimatedBars` | barres verticales ou horizontales qui montent en cascade ; infobulle au survol et au focus clavier ; `max` (ex. note sur 20), `color` par barre, `replayKey` pour rejouer : c'est la base du graphique de notes (P2-M10) |
+| `AnimatedRing` | anneau de progression, simple (dégradé) ou en segments (fiches par statut) |
+| `ProgressBar` | barre qui se remplit (clip-path), `role="progressbar"` |
+| `Pop` | texte qui « poppe » (comptes à rebours) |
+| `illustrations.tsx` | `FichesArt`, `DeadlinesArt`, `FreeDayArt`, `NoResultsArt`, `ImportArt`, `NotFoundArt`, `HeroArt` : SVG dessinés à la main, peints avec les tokens, `aria-hidden` |
+| `motion.ts` | `staggerDelay`, `countAt`, `barRatios`, `shares` (purs, testés) et variantes framer-motion |
+| `styles.ts` | `inputClass`, `cardClass`, `cardToneClasses`, `cardBaseClass`, `popClass` |
+
+### §9.3 Couleurs fonctionnelles
+- **Statuts des fiches** : à revoir en `danger`, moyen en `warning`, maîtrisée en `success`.
+- **Compte à rebours** : `danger` à 3 jours ou moins, `warning` à 7 jours ou moins, `primary` au-delà, `muted` si l'échéance est passée.
+- **Graphiques** : mêmes couleurs que les badges (statuts des fiches : `danger`, `warning`, `success`) ; barres de révision, anneaux et barres de progression en dégradé de marque (bleu à la base, violet, pointe rouge).
+- **Grille Semaine** :
+  - cours en menthe (ou teinte de la couleur de la matière, via `subjectDisplay`) ;
+  - sport en pêche ;
+  - autres créneaux en neutre ;
+  - indisponibilités en `warning` ;
+  - échéances en `danger` ;
+  - séances en contour `primary` (ou couleur de la matière), barrées une fois faites ;
+  - dans les listes, une pastille de couleur marque la matière (plus de barre colorée sur le bord).
+  - jour courant en pêche clair.
+
+### §9.4 Mouvement
+Durées et courbes dans `motionTokens` ([`tokens.ts`](../src/ui/tokens.ts)) : rapide 0,15 s (pression), base 0,25 s (survol, transition de page < 0,25 s), entrée 0,35 s, compteurs 0,8 s, barres 0,7 s ; courbe de sortie `cubic-bezier(0.22, 1, 0.36, 1)`.
+- **Cascade** : à l'arrivée sur une page, les blocs apparaissent l'un après l'autre (fondu + montée de 8 px), pas de 0,08 s à partir de 0,05 s, plafonné à 0,7 s : au-delà, les éléments suivants arrivent ensemble. Jouée à l'arrivée sur la page, jamais à chaque changement de données.
+- **Compteurs et barres** : les nombres comptent depuis 0, les barres montent depuis leur ligne de base, les anneaux se remplissent ; rejouables au clic (clé de relecture).
+- **Survol** (pointeur précis seulement, `@media (hover: hover)` et `future.hoverOnlyWhenSupported` de Tailwind) : carte qui se soulève de 2 px avec un reflet qui suit le curseur, bouton qui se presse (0,98), pastille de navigation qui glisse, icônes qui bougent légèrement.
+- **Règles** : seulement `transform` et `opacity` (et `stroke-dashoffset`, `clip-path`) ; `backdrop-filter` uniquement sur de petites surfaces fixes (barres de navigation, fenêtres) ; mouvement réduit = aucun déplacement ni compteur, états finaux directs (`MotionConfig reducedMotion="user"` dans [`App.tsx`](../src/app/App.tsx) et règles CSS).
+
+### §9.5 Accessibilité
+Voir §7.4. Repères concrets : le style `:focus-visible` global est dans [`index.css`](../src/index.css), le bouton d'évitement dans [`Layout.tsx`](../src/app/Layout.tsx) et le test des contrastes dans [`tokens.test.ts`](../src/ui/tokens.test.ts).
+
+### §9.6 Coque et responsive (V2)
+- **Ordinateur** (`md` et plus) : barre latérale (logo en dégradé, pastille active qui glisse d'un item à l'autre, bouton de thème en bas).
+- **Téléphone** (moins de `md`) : petit en-tête (logo, thème) et **barre de navigation en bas** : Aujourd'hui, Agenda, Planning, Échéances, Matières et « Plus » (Importer, Paramètres, thème), cibles de 56 px, marges iOS (`env(safe-area-inset-*)`), flou d'arrière-plan sur cette seule petite surface. Aucun défilement horizontal de page à 390 px ; les vues Semaine et Mois de l'Agenda défilent dans leur cadre (V3.1).
+- **Bandeau d'accueil** : îlot toujours sombre (`.theme-dark-island`, variables de la palette sombre) sur `--gradient-hero` (indigo, halo bleu en haut à droite, rouge en bas à droite, violet en bas à gauche : le texte reste sur la partie sombre), dans les deux thèmes.
+- **Icônes** : `favicon.svg` et les PNG de la PWA (`npm run icons`) reprennent l'indigo et trois barres bleu, violet, rouge.
+
+---
+
+## §10 Phase 2 — fonctionnalités prévues
+Les propositions de modèle de données ci-dessous sont **à confirmer au début de chaque jalon**.
+
+### §10.1 Planning interactif (priorité 1)
+**But** : gérer tout ce qui est affiché dans la grille Semaine (et plus tard dans l'Agenda) directement dans la grille, sans les formulaires du bas.
+
+**Interactions**
+
+| Geste | Résultat |
+|---|---|
+| Clic sur un élément | Fenêtre d'édition sur place (popover) : créneau fixe, indisponibilité, échéance (édition rapide ou lien), séance (faite, ouvrir la fiche, déplacer) |
+| Clic droit, ou bouton « … » de l'élément, ou touche Menu / Maj+F10 | Menu contextuel : Modifier, Supprimer, Dupliquer, Déplacer ; pour une séance : Marquer faite, Ouvrir la fiche |
+| Clic (ou glisser vertical) sur une zone vide | Création d'un créneau fixe ou d'une indisponibilité, pré-remplis avec le jour et l'heure (arrondie au quart d'heure, durée 1 h par défaut ou celle du glisser) |
+| Glisser-déposer un élément ; tirer son bord bas | Déplacer ; changer la durée (pas de 15 min, 5 min avec une touche de modification) |
+| Appui long (tactile) | Menu contextuel |
+| Ctrl+Z, ou « Annuler » dans le message de confirmation | Annule la dernière action |
+
+**Règles**
+- **Créneaux récurrents** : modifier ou supprimer une occurrence fait demander « cette fois seulement » ou « toutes les semaines ». « Cette fois seulement » crée une **exception datée**.
+- **Séances épinglées** : une séance déplacée ou modifiée à la main devient `pinned`. Le planificateur la traite comme verrouillée : elle est conservée, occupe son créneau, compte dans le plafond, et sa passe n'est pas recréée. Si un nouvel élément la chevauche, une alerte de conflit s'affiche.
+- **Confirmation** avant toute suppression. **Annulation** grâce à un historique en mémoire des dernières versions des données (non persisté, environ 20 étapes).
+- **Accessibilité** : chaque élément est focalisable. Entrée édite, la touche Menu ouvre le menu, Échap ferme, et les flèches déplacent l'élément quand le mode « déplacer » est actif. Le focus revient sur l'élément d'origine à la fermeture.
+
+**Proposition de modèle**
+- `RevisionTask.pinned?: boolean`.
+- Nouvelle collection `slotExceptions: { id, slotId, date, action: 'skip' | 'override', start?, end?, label? }[]`. Les `BusySlot` restent ainsi simples ; la collection s'ajoute au format d'import.
+- Migration vers `SCHEMA_VERSION` 2.
+
+**Logique pure à écrire et tester** (dans `schedule.ts`) :
+- conversion position ↔ heure et arrondi ;
+- calcul des occurrences d'une semaine (créneau fixe + exceptions) ;
+- collisions ;
+- application d'une modification (« cette fois » / « toujours »).
+
+**Composants à créer dans `src/ui`** (maison ou bibliothèque : §14 Q5) : `Popover`, `ContextMenu`, `ConfirmDialog`, `Toast`. Ils doivent être accessibles (rôles ARIA, piège de focus, Échap).
+
+### §10.2 Agenda (priorité 2)
+**But** : voir et gérer tout ce qui est daté, au même endroit.
+- **Vues** : mois, semaine, jour, liste. La vue semaine réutilise la grille interactive de §10.1.
+- **Contenu** :
+  - événements personnels ponctuels ou récurrents (rendez-vous, sortie, anniversaire…) ;
+  - devoirs à rendre ;
+  - échéances, séances de révision, cours et sport ;
+  - une couleur par catégorie, et des filtres pour afficher ou masquer chaque catégorie.
+- **Création et modification** dans l'agenda, avec les gestes de §10.1.
+
+**Proposition de modèle**
+- `CalendarEvent { id, title, date, start?, end?, category: 'perso' | 'rdv' | 'sortie' | 'anniversaire' | 'devoir' | 'autre', recurrence?: { freq: 'weekly' | 'monthly' | 'yearly', until? }, blocksRevision: boolean, subjectId?, done?, notes? }`. Un devoir est un événement de catégorie `devoir`, avec `subjectId` et `done`.
+- Les `ManualBlock` pourraient devenir des événements qui bloquent la révision : à décider (migration).
+- **Planificateur** : un événement avec horaire et `blocksRevision` retire son créneau du temps libre, comme une indisponibilité.
+- **Import** : ajout d'une liste `events` (champ additif, §14 Q11).
+- **Export .ics** (optionnel, §14 Q3) : génération locale d'un fichier calendrier avec les échéances, les séances et les événements.
+
+**Bilan du soir** (demandé le 2026-11-19) : dans l'Agenda, chaque soir, Romain écrit (ou dicte) ce qui s'est passé dans la journée et ses devoirs, une ligne par devoir.
+- Le texte de la journée est enregistré comme une note de journal datée.
+- Les lignes de devoirs sont analysées **localement, sans IA**, par une fonction pure : matière reconnue par son nom, échéance reconnue (« pour demain », « pour jeudi », « pour le 12/12 », « dans 3 jours »). Sans date, l'échéance est le prochain cours de la matière, sinon le lendemain.
+- Un aperçu modifiable s'affiche ; « Ajouter au calendrier » crée les devoirs.
+
+**Tranché** : Q1 et Q2 (§14). **Reste à décider** : Q3 (.ics).
+
+### §10.3 Refonte graphique premium (V2)
+**But** : une interface premium, qui ne ressemble pas au style par défaut de Claude Code, avec un thème sombre et un thème clair, des animations soignées et quelques illustrations.
+
+**État (2026-11-24)** : livrée dans la PR n° 4 (branche `claude/fervent-noether-nw45ep`), validée par Romain sur l'aperçu (« on garde tout », aucune retouche) : thème sombre par défaut, bandeau toujours sombre, barre du bas à cinq entrées. Choix et liste de contrôle : [`journal-v2.md`](journal-v2.md).
+
+**Décisions de Romain (2026-11-24)**
+- **Deux thèmes**, clair et sombre (noir), choisis **à la main** (bouton). Défaut à la première visite : sombre.
+- **Une police dédiée** auto-hébergée (`@fontsource-variable/…`, dépendance validée, une seule famille).
+- **Quelques illustrations simples** : SVG en ligne, sans image ni ressource distante.
+- **Animations** : survol (pointeur précis uniquement), apparition **en cascade** des blocs et graphiques à l'ouverture d'une page (le premier à 0,1 s, le suivant à 0,2 s…), compteurs et barres qui montent, rejouables au clic.
+- **Une refonte en un bloc** (une ou deux grosses passes en autonomie) : pas de moodboard à faire valider d'abord. Romain juge l'aperçu Vercel, puis demande des retouches dans une seconde passe, sur la même branche et la même PR (il n'y a pas de « V2.1 »). Le prompt de la mission : [`prompts-et-consignes/06-prompt-v2-refonte.md`](prompts-et-consignes/06-prompt-v2-refonte.md).
+
+**Référence de départ** (SPEC §8) : fond pastel menthe / ivoire, vert très foncé, touches de pêche. Elle sert au thème clair ; le thème sombre est un noir profond teinté de vert avec un accent menthe → émeraude → turquoise et une touche pêche. Les valeurs finales sont consignées en §9 par la mission.
+
+**Contraintes**
+- Tout passe par les tokens et `src/ui` (§9.6). Les tokens deviennent des variables CSS (une palette claire, une palette sombre) ; `tokens.ts` reste la source unique.
+- **Le thème est mémorisé hors du store** : clé `dashboard-cours:theme` (`'light'` ou `'dark'`), jamais exportée ni importée. La V2 ne touche ni au store, ni aux schémas, ni à `persist` (§5.5).
+- Les couleurs de matières sont des données : jamais modifiées ; une fonction pure calcule la couleur d'affichage selon le thème.
+- Contrastes testés dans **les deux palettes** ; hors-ligne (police auto-hébergée, aucune ressource distante).
+- Performance : animations limitées à `transform` et `opacity` ; flou (`backdrop-filter`) seulement sur de petites surfaces ; JS initial en hausse de 10 % au plus ; mouvement réduit respecté ; survol réservé aux appareils à pointeur précis.
+- **Responsive dès la V2** : barre de navigation en bas sous la largeur `md`, aucun défilement horizontal de la page à 390 px. Les vues Semaine et Mois de l'Agenda sur téléphone sont repensées en V2.3 (P2-M16).
+
+**Composants d'animation réutilisables** (`src/ui`) : cascade (`Stagger`), nombre animé, barres qui montent (rejouables au clic), anneau et barre de progression, effets de survol, transition entre pages. Ils servent ensuite au graphique de notes (P2-M10, V2.7) et au chronomètre (P2-M18).
+
+**Démarche** : fondations (tokens, thèmes, police) → composants `src/ui` v2 → coque et navigation → écrans un à un → finition et documentation. Un commit par étape.
+
+### §10.4 Évolutions techniques déjà repérées
+
+| Évolution | Proposition |
+|---|---|
+| **Vacances scolaires** | Liste de périodes `{ id, label, start, end }` saisies à la main (ou importées). Pendant une période, les créneaux de type `cours` ne s'appliquent plus, ni ceux marqués « jour de cours », comme les trajets (champ `BusySlot.schoolDaysOnly?`). Le planificateur utilise donc ce temps libre. Un bandeau « Vacances » s'affiche dans la grille |
+| **Semaines paires / impaires** | `BusySlot.weeks?: 'paire' \| 'impaire'`, plus un réglage « une semaine paire de référence » (date d'un lundi). La parité d'une semaine se calcule à partir de cette référence, car les établissements ne suivent pas tous la numérotation ISO ; depuis la version 7, la case « Suivre le numéro de semaine » la fait suivre le numéro ISO (parité répétée au Nouvel An après une année de 53 semaines) |
+| **Préférences horaires du planificateur** | Début de journée le week-end, pause entre deux séances, délai après le sport, plages préférées. Placement « dans la plage préférée d'abord » au lieu de « au plus tôt » |
+| **Séances manquées** | Option « replanifier les séances non faites des N derniers jours » : ces séances ne sont plus considérées comme traitées |
+| **Décision Markdown** | Garder le moteur maison, ou passer à react-markdown (+ formules : remark-math et KaTeX) (§14 Q4) |
+| **Synchronisation PC ↔ téléphone** | Décision d'architecture : sans serveur (fichier partagé, transfert par QR code) ou avec serveur (compte, coût, vie privée) (§14 Q6) |
+| **Sauvegarde automatique** | Chrome et Edge sur PC : écrire une sauvegarde datée dans un dossier choisi (File System Access API), sinon garder le rappel actuel |
+| **Annonce de mise à jour** | Message « Nouvelle version disponible » avec un bouton Recharger (jamais de rechargement automatique, pour ne pas perdre une saisie) |
+| **Découpage du bundle** | Chargement différé par écran (`React.lazy`) pour repasser sous 500 kB par fichier |
+
+### §10.5 Idées proposées par Claude (à valider, rien n'est implémenté)
+Effort : **S** (≤ ½ jalon), **M** (1 jalon), **L** (2 jalons ou plus).
+
+| # | Idée | Ce que ça t'apporte | Effort |
+|---|---|---|---|
+| 1 | **Parcoursup** : vœux, statuts, dates clés, documents (projet de formation motivé), rappels | Ne rater aucune étape d'un calendrier serré (vœux de janvier à mars) | M |
+| 2 | **Notes et moyennes** : saisir la note d'un DS depuis l'échéance passée, moyennes pondérées par matière et générale, évolution | Savoir où tu en es et où concentrer l'effort ; réutilise matières et coefficients | M |
+| 3 | **Mode séance** : minuteur de type Pomodoro depuis Aujourd'hui ; la séance se coche toute seule et le temps réel est enregistré | Démarrer une révision en un clic ; mesure du temps réellement passé | S |
+| 4 | **Auto-évaluation** après chaque séance (facile / moyen / difficile) qui met à jour le statut de la fiche, donc le planning | Une répétition espacée légère, sans effort de saisie | S |
+| 5 | **Quiz et flashcards** générés par Claude dans le bloc d'import (nouvelle version du format) + mode révision active | Réviser activement plutôt que relire | L |
+| 6 | **Grand oral** : les deux questions, chronomètre (5 min d'exposé puis l'échange), liste de contrôle, historique des oraux blancs | Préparer une épreuve à fort coefficient | M |
+| 7 | **Équilibre sport / révisions** : charge de la semaine (cours, sport, révisions), alerte de semaine trop chargée avant un DS, journal d'entraînement simple | Moins de surcharge ; premier pas vers le module sport de la vision | M |
+| 8 | **Statistiques et motivation** : minutes par matière et par semaine, taux de séances faites, série de jours, objectif de la semaine | Voir ses progrès, garder le rythme | M |
+| 9 | **Rappels locaux** : notification avant une séance, rappel du soir « import du jour ? » (sans serveur, app installée) | Ne pas oublier la routine | S |
+| 10 | **Ajout rapide et dictée** : champ « Ajout rapide » (« DS de maths mardi 14h ») avec la dictée vocale du navigateur | Correspond à ta façon de travailler (à la voix) | M |
+| 11 | **Aujourd'hui pensé pour le téléphone** | Cocher ses séances depuis le téléphone ; dépend de §14 Q6 | M |
+| 12 | **Export .ics** des échéances et des séances | Tout retrouver dans le calendrier du téléphone | S |
+| 13 | *(ajout de Claude)* **Formules mathématiques dans les fiches** (KaTeX) | Indispensable pour des fiches de maths et de physique-chimie ; dépendance à valider (§14 Q4) | S |
+| 14 | *(ajout de Claude)* **Recherche rapide** (Ctrl+K) dans les fiches, échéances et matières | Retrouver une fiche en deux secondes quand il y en aura des dizaines | S |
+| 15 | *(ajout de Claude)* **Tableau de bord du bac** : épreuves de juin, coefficients, comptes à rebours, poids du contrôle continu | Garder la vue d'ensemble de l'année | M |
+
+---
+
+## §11 Limites connues et dette technique
+
+| # | Limite | Impact | Piste |
+|---|---|---|---|
+| 1 | Vacances scolaires non gérées | Pendant les vacances, le planificateur croit qu'il y a cours : il ne propose des révisions que le soir et peut signaler du temps manquant à tort | §10.4, jalon P2-M3 |
+| 2 | Semaines paires / impaires non gérées | Les créneaux alternés ne peuvent être saisis qu'en approximation | §10.4, P2-M3 |
+| 3 | ~~Placement au plus tôt, sans pause~~ | — | Réglé par P2-M6 : début le week-end, pause, délai après le sport, plage préférée |
+| 4 | ~~Séances manquées non replanifiées~~ | — | Réglé par P2-M6 : option « Reproposer les séances manquées » |
+| 5 | Planning régénéré seulement à la demande | Il peut être périmé (un bandeau le signale) | Choix assumé (§13) ; régénération proposée après chaque import |
+| 6 | Données liées à un navigateur et à un appareil | Perte si le cache est vidé ou si l'on change d'appareil | Export + rappel + `storage.persist()` ; §10.4 (sauvegarde auto, synchronisation) |
+| 7 | Markdown maison limité | Ni images, ni listes complexes (les formules sont gérées depuis la V2.1) | §14 Q4 ; idée n° 13 |
+| 8 | Créneaux gérés seulement par des formulaires sous la grille | Peu pratique | §10.1 |
+| 9 | Échéance sans heure | Le planificateur ne bloque aucune plage ce jour-là ; elle apparaît seulement dans l'en-tête du jour | Le formulaire l'explique depuis V1-F (« bloque ce créneau », « 60 min si vide ») ; aucune séance n'est placée le jour J, sauf pour une échéance du jour |
+| 10 | ~~Mise à jour PWA silencieuse~~ | — | Réglé le 2026-11-23 : bandeau « Nouvelle version disponible » + Recharger ([`UpdateNotice.tsx`](../src/app/UpdateNotice.tsx)) |
+| 11 | Agenda semaine et mois sur téléphone | Depuis la V2, la navigation et les écrans sont adaptés au téléphone (barre du bas, 390 px sans débordement), mais les vues semaine et mois de l'Agenda défilent encore dans leur cadre | V2.3 (P2-M16) |
+| 12 | Pas de tests de bout en bout ni de tests visuels automatiques | Les régressions visuelles sont vues par des captures Playwright lancées à la main (V2 : navigateur préinstallé de la session cloud, aucun ajout à `package.json`) | Ajouter un script de captures au dépôt si le besoin revient |
+| 13 | Bundle JS unique de 711 kB (222 kB gzip) depuis la V2.1, soit +10,8 % par rapport à la V1 (KaTeX est à part, chargé à la demande) | Premier chargement plus lourd (Vite affiche un avertissement) | Découpage par écran (`React.lazy`) écarté en V2 : il obligeait à réécrire une soixantaine de tests de parcours synchrones ; à faire avec la V3 |
+| 14 | ~~`formatIssues` inutilisé~~ | — | Réglé le 2026-11-23 : supprimé |
+| 15 | ~~`PROMPT_DEMARRAGE.md` périmé~~ | — | Réglé le 2026-11-19 : fichier supprimé |
+| 16 | Écarts avec la SPEC | — | Voir la liste ci-dessous |
+
+**Écarts entre la SPEC et le code (n° 16)** :
+- **SPEC §5 (écran 7)** : « Import / Export / Paramètres » est devenu deux écrans, Importer et Paramètres.
+- **SPEC §6.2** : quand moins de trois passes sont possibles, elles sont renumérotées (la première garde 100 % de la durée), point que la SPEC ne précisait pas.
+- **SPEC §6 (placement)** : le code ajoute l'ordre des passes et le traitement de l'heure actuelle (`now`).
+- **SPEC §7** : le format accepte aussi `revisionTasks`, pour des sauvegardes complètes.
+- **SPEC §8** : la palette sert au thème clair ; le bandeau d'accueil vert foncé existe depuis la V2, avec un thème sombre en plus.
+- **CLAUDE.md** évoque `rehype-raw`, donc react-markdown, mais le rendu est fait par un moteur maison (§13).
+
+---
+
+## §12 Feuille de route (phase 2)
+Un jalon = un commit. **Statuts** : à faire / en cours / fait (+ commit).
+
+**Versions** (réorganisées le 2026-11-29 à la demande de Romain). Les identifiants de jalons existants ne changent pas ; les nouveaux continuent la série (P2-M17 à P2-M26). ⚠ **« V3 » ne désigne plus le stockage en ligne** : le stockage passe en V2.2, et la V3 commence par la refonte graphique avancée. Les anciennes mentions de « V3 » et « V3.1 » dans §13, §14 et §16 sont de l'histoire.
+- **V1** = phase 1 (M0 à M8) + P2-M1 à P2-M5 + correctifs + finitions (V1-F) + P2-M6. **Fait.**
+- **V2** = refonte graphique premium en un bloc (P2-M7 à P2-M9), sans rien à ressaisir. **Fait** (PR n° 4).
+- **V2.1** = demandes de Romain après usage : formules KaTeX, chapitres, échéances par chapitres, « Demander conseil à Claude » (V2.1-a à V2.1-d). **Fait** (PR n° 5).
+- **V2.2 — Données partout** : stockage en ligne, comptes (**plusieurs comptes dès le départ**) et synchronisation (P2-M14, P2-M15). Prioritaire : tout le reste en profite.
+- **V2.3 — Téléphone** : P2-M16. Placé juste après le stockage : tout ce qui suit se construit pour le téléphone dès le départ (écran mobile d'abord).
+- **V2.4 — Révisions sans horaires** : P2-M17 (Aujourd'hui et Planning sans heures), P2-M18 (chronomètre), P2-M19 (niveaux de maîtrise). P2-M17 et P2-M18 sortent **ensemble** : sans le chronomètre, les graphiques de temps restent vides.
+- **V2.5 — Agenda et matières** : P2-M20 (type « évaluation »), P2-M21 (aperçu et plein écran), P2-M22 (profil de prof résumé / complet), P2-M23 (profil d'élève et copies numérisées).
+- **V2.6 — Claude connecté** : P2-M24 (accès de Claude aux données), P2-M25 (tâches planifiées du soir).
+- **V2.7 — Cycle et suivi** : P2-M10 redéfini (notes, moyennes, sommeil, temps d'écran), module discret activé par compte.
+- **V3 — Refonte graphique avancée** : P2-M26 (thèmes et couleurs supplémentaires, couleur de matière partout). Placée en dernier pour ne pas redessiner deux fois.
+- **V4** = Parcoursup (P2-M13), à remonter si besoin (§14 Q16). Le mode séance (P2-M12) est absorbé par le chronomètre (P2-M18).
+
+**Ordre choisi et pourquoi** (proposé par Claude, accepté dans ses grandes lignes par Romain le 2026-11-29 : téléphone au début, refonte avancée = début de la V3)
+1. **Stockage et comptes** (V2.2) : c'est la priorité de Romain, et rien d'autre ne peut être partagé entre PC, téléphone et comptes sans lui. Avant de commencer : export de sauvegarde des données actuelles.
+2. **Téléphone** (V2.3) : tout ce qui est ajouté ensuite s'affiche aussi sur le téléphone.
+3. **Révisions sans horaires, chronomètre, maîtrise** (V2.4) : Romain ne peut pas tenir des horaires fixes (§13, 2026-11-29).
+4. **Agenda et matières** (V2.5) : changements d'écrans indépendants ; P2-M23 dépend du stockage (fichiers).
+5. **Claude connecté** (V2.6) : après le stockage, puisque Claude lit et écrit les données sur le serveur.
+6. **Cycle et suivi** (V2.7) : activé par compte, donc après les comptes.
+7. **Refonte graphique avancée** (V3), puis **Parcoursup** (V4).
+
+⚠ **Parcoursup** (P2-M13) arrive après toutes les versions V2.x, donc **après les vœux de janvier à mars 2027**. S'il doit servir pour cette période, il faut le remonter (§14 Q16).
+
+**Règles pour toutes les missions** : (1) tout nouvel écran se dessine **mobile d'abord** ; (2) **aucune donnée supprimée** : changer la forme des données = `SCHEMA_VERSION` + migration + test (§5.5) ; (3) un changement du format d'import impose de mettre à jour la consigne du Projet « Cours - App » (`docs/prompts-et-consignes/01-consigne-projet-claude.md`) ; (4) le modèle et l'effort de chaque mission sont en §12.1 ; (5) **une mission = une session Claude Code**, avec un prompt détaillé et le titre `Mission M<n> V<version>` (§8.6).
+
+| Jalon | Version | Objectif et périmètre | Critères d'acceptation | Dépend de | Statut |
+|---|---|---|---|---|---|
+| **P2-M1** — Grille interactive : édition sur place | V1 | Composants `Popover`, `ContextMenu`, `ConfirmDialog`, `Toast` ; clic = édition sur place ; clic droit, « … » ou touche Menu = menu (Modifier, Supprimer, Dupliquer ; séance : Faite, Ouvrir la fiche) ; clic sur une zone vide = création pré-remplie ; annulation de la dernière action (Ctrl+Z et « Annuler ») ; logique pure position ↔ heure testée | 1) Un clic mardi vers 18 h ouvre une création pré-remplie « mardi 18:00–19:00 ». 2) Clic droit sur un créneau → Supprimer → confirmation → il disparaît, et « Annuler » le rétablit. 3) Tout se fait au clavier (Tab, Entrée, Menu, Échap). 4) Appui long sur tactile = menu. 5) Tests de parcours ; lint, test et build verts | §14 Q5 | **fait** (2026-11-19) |
+| **P2-M2** — Déplacer, redimensionner, épingler | V1 | Glisser-déposer et redimensionnement (pas de 15 min) ; « cette fois seulement » / « toutes les semaines » (`slotExceptions`) ; séances `pinned` respectées par le planificateur ; alerte de conflit ; formulaires sous la grille remplacés par une liste repliable ; migration `SCHEMA_VERSION` 2 ; format d'import étendu | 1) Déplacer une séance la rend épinglée, et la régénération la laisse en place. 2) Supprimer une seule occurrence d'un cours n'affecte que cette semaine. 3) Les données v1 sont migrées sans perte (test). 4) Déplacement possible au clavier | P2-M1 | **fait** (2026-11-19, `e715a9d`) |
+| **P2-M3** — Vacances et semaines paires / impaires | V1 | Périodes de vacances (saisie et import) ; créneaux « jours de cours seulement » ; `weeks` paire / impaire + semaine de référence ; planificateur et grille mis à jour | 1) Pendant une période de vacances, les cours disparaissent de la grille et le planificateur utilise ce temps. 2) Un créneau « semaine impaire » n'apparaît qu'une semaine sur deux. 3) Tests du planificateur sur ces cas | — | **fait** (2026-11-19, `8dfb957`) |
+| **P2-M4** — Agenda : événements, vues mois et liste | V1 | Collection `events` (ponctuels et récurrents, catégories, `blocksRevision`) ; écran Agenda (vue mois et vue liste) ; filtres par catégorie ; import et export ; planificateur | 1) Un événement « bloquant » retire son créneau du temps de révision. 2) Un événement annuel (anniversaire) revient chaque année. 3) La vue mois affiche échéances, séances et événements | §14 Q1 et Q2, P2-M1 | **fait** (2026-11-19, `f09bf5c`) |
+| **P2-M5** — Agenda : vues semaine et jour, devoirs, bilan du soir | V1 | Vues semaine et jour basées sur la grille interactive ; devoirs à rendre (cochables) ; **bilan du soir** (journal du jour + devoirs analysés localement, aperçu, ajout au calendrier) ; `/semaine` mène à la vue semaine de l'Agenda | 1) Mêmes gestes qu'en P2-M1 et P2-M2 dans l'agenda. 2) Un devoir apparaît dans Aujourd'hui le jour où il est à rendre. 3) « Maths : exercices 12 p. 84 pour jeudi » donne un devoir de maths pour le jeudi suivant | P2-M4 | **fait** (2026-11-19, `515df4c`) |
+| **V1-F** — Finitions de la V1 | V1 | Correctifs (PR n° 1, 29 février), petits correctifs, cohérence des écrans, protection des données (copie avant migration, test figé, stockage), passe de tests complète, guide de premier remplissage | Lint, test, build verts ; vérifications de la mission faites ; `docs/journal-finitions-v1.md` complet ; PR ouverte | P2-M5 | **fait** (2026-11-23, branche `v1-finitions`) |
+| **P2-M6** — Préférences du planificateur et séances manquées | V1.1 | Début de journée le week-end, pauses, délai après le sport, plages préférées ; replanification optionnelle des séances manquées | Tests : aucune séance avant l'heure de début du week-end, une pause respectée entre deux séances, une séance manquée reproposée si l'option est active | — | **fait** (2026-11-23, branche `v1-finitions`) |
+| **P2-M7** — Refonte : direction artistique et fondations | V2 | Palettes claire et sombre en variables CSS, thème manuel (clé `dashboard-cours:theme`, script anti-flash), police auto-hébergée, échelle typographique, élévation, rayons, règles de mouvement ; direction consignée en §9. **Plus de moodboard à faire valider** (2026-11-24) | Contrastes testés dans les deux thèmes ; lint, tests (301) et build verts ; `frozenBackup.test.ts` vert ; aucun changement du store | P2-M6 | **fait** (2026-11-24, `6657078`, PR n° 4) |
+| **P2-M8** — Refonte : composants `src/ui` v2 et animations | V2 | Composants refaits sans changer leur interface ; `Stagger`, `AnimatedNumber`, `AnimatedBars` (rejouable au clic), anneau et barres de progression, effets de survol, transition entre pages ; coque : navigation latérale et barre du bas | Tests des composants à logique ; mouvement réduit respecté ; survol réservé aux pointeurs précis ; JS initial +10 % au plus | P2-M7 | **fait** (2026-11-24, `f4eef62`, `158ae83`) |
+| **P2-M9** — Refonte : écrans | V2 | Tous les écrans (Aujourd'hui avec bandeau et compteurs, Agenda, Planning, Échéances, Matières et fiches, Importer, Paramètres), illustrations des états vides, barres et anneaux sur les données existantes ; puis retouches après le retour de Romain (même PR) | Écrans vus dans les deux thèmes à 1280 × 800 et 390 × 844 ; hors-ligne et mise à jour intacts ; `docs/journal-v2.md` avec la liste de contrôle ; Romain valide l'aperçu | P2-M8 | **fait** (2026-11-24, `279545d`, `efcb22a`, `ae4d0c5`, PR n° 4 mergée) |
+| **V2.1-a** — Formules | V2.1 | KaTeX (+ mhchem) à la demande, alerte d'import sur les antislashs, consigne du chat en LaTeX | Fractions, racines, vecteurs et équations chimiques lisibles dans les deux thèmes ; tests | V2 | **fait** (2026-11-25, `a75b26e`) |
+| **V2.1-b** — Chapitres | V2.1 | Collection `chapters` (cours complet, maîtrise), fiches rangées, écrans Chapitre et Matière, import / export, `SCHEMA_VERSION` 8 | Migration testée ; test figé vert ; un chapitre se crée, se rédige et se supprime sans perdre ses fiches | V2.1-a | **fait** (2026-11-25, `461398e`) |
+| **V2.1-c** — Échéances par chapitres | V2.1 | Programme d'un DS choisi chapitre par chapitre (pré-coché depuis le dernier DS), maîtrise réglée sur place, planning par chapitre, préparation en chapitres | Parcours testé ; annulation en une étape ; planning par chapitre | V2.1-b | **fait** (2026-11-25) |
+| **V2.1-d** — Lien avec Claude | V2.1 | Carte « Demander conseil à Claude » (Aujourd'hui, Importer) : contexte + révisions faites et manquées (14 jours), chapitres pas revus, préparation des échéances, planning (7 jours), bilans du soir, et trois questions prêtes ; prompts du soir pour les chapitres | Texte testé ligne à ligne ; copie testée ; rien ne quitte l'appareil sans l'utilisateur | V2.1-c | **fait** (2026-11-25) |
+| **P2-M10** — Cycle et suivi : notes, moyennes et sommeil (idées 2 et 8 ; redéfini le 2026-11-29) | V2.7 | Onglet discret « Cycle et suivi » avec trois modules. **Notes** : saisie d'une note sur N avec son coefficient, moyenne de matière = Σ(note ramenée sur 20 × coefficient de la note) / Σ coefficients, moyenne générale pondérée par `Subject.coef`, affichée comme « estimation » (le calcul du lycée peut différer), graphiques avec `AnimatedBars` ; lien avec les échéances passées, évaluations comprises. **Sommeil** : saisie à la main (coucher, lever, qualité), graphique, croisement avec le temps révisé et les notes. **Temps d'écran** : saisie à la main une fois par jour (total en minutes, lu dans Réglages > Temps d'écran de l'iPhone ; application la plus utilisée facultative), graphique, croisement avec le sommeil, le temps révisé et les notes. La lecture automatique est impossible depuis une PWA (voir §13, 2026-11-29). Module activé par un réglage **par compte** (visible sur le compte de Romain seulement, masqué par défaut pour les autres) | Un compte sans le réglage ne voit ni l'onglet ni ses données ; une moyenne calculée à la main correspond à celle de l'app (test) ; le temps d'écran saisi d'un jour se corrige sans doublon ; les nouvelles collections (sommeil, temps d'écran) démarrent vides avec nouvelle `SCHEMA_VERSION`, étape dans `migrate` et test ; graphiques avec cascade et mouvement réduit respecté ; données privées par compte (règles d'accès testées) | P2-M14 | à faire |
+| **P2-M11** — Formules mathématiques (idée 13) | V2.1 | Rendu KaTeX dans les fiches (dépendance validée par Romain le 2026-11-25) | Fractions, racines, vecteurs, chimie lisibles ; consigne du chat en LaTeX | — | **fait** (V2.1-a, 2026-11-25) |
+| **P2-M12** — Mode séance (idée 3) | — | **Absorbé par P2-M18 (chronomètre)** le 2026-11-29 | — | — | absorbé |
+| **P2-M13** — Parcoursup (idée 1) | V4 | Vœux, dates clés, documents, rappels | À définir ; à remonter si besoin pour les vœux de janvier à mars 2027 (§14 Q16) | — | à faire |
+| **P2-M14** — Stockage en ligne et comptes (cadrage puis construction) | V2.2 | Cadrage validé avant de coder, puis : choix du service (§14 Q15, recommandation Supabase), connexion sans mot de passe, **plusieurs comptes dès le départ** (Romain et 2 ou 3 amis, un espace isolé par utilisateur), règles de sécurité, secrets hors du dépôt ; **envoi des données locales de Romain vers son compte sans perte** (export de sauvegarde avant, copie brute avant migration) | Un compte vide retrouve les données envoyées depuis un autre navigateur ; un second compte ne voit rien du premier (test) ; données locales intactes ; `frozenBackup.test.ts` vert ; plan de cadrage validé avant de coder | P2-M9 (fait) | à cadrer |
+| **P2-M15** — Synchronisation multi-navigateurs | V2.2 | Le navigateur reste la source d'usage (hors-ligne) ; envoi et réception du document `AppData` versionné ; détection et résolution des conflits (jamais d'écrasement silencieux) ; copie de sécurité avant chaque synchronisation | Deux navigateurs modifient chacun une fiche : aucune perte, conflit présenté clairement ; hors-ligne puis reconnexion ; `frozenBackup.test.ts` vert | P2-M14 | à faire |
+| **P2-M16** — Téléphone | V2.3 | Agenda semaine et mois repensés pour le téléphone, installation sur l'écran d'accueil, export .ics et lien avec le calendrier iPhone (§14 Q3) ; **à partir d'ici, tout nouvel écran se dessine mobile d'abord** | Aucun défilement horizontal ; gestes tactiles fiables ; vu sur un vrai iPhone | P2-M15 | à faire |
+| **P2-M17** — Révisions sans horaires (Aujourd'hui et Planning) | V2.4 | **Aujourd'hui** : « Révisions du jour » devient une liste de fiches à cocher (fait / à faire), **sans heure** ; disparaissent les séances prévues ou non faites, « 2 h prévues », l'alerte « Surcharge » ; « Prochaines échéances » et « À revoir » restent. **Planning** : seulement les **2 prochains DS** (glissants : dès qu'un DS est passé, le suivant entre ; avec un DS chaque lundi, cela fait 8 à 14 jours) et, pour chacun, les **fiches à faire** (par chapitres ou fiches de l'échéance), sans heure ni tâche ; plus de séances jusqu'en mai 2027. Un DS sans programme précisé affiche « programme à préciser ». Types comptés comme DS : DS, composition, bac blanc ; les petites évaluations n'entrent pas (hypothèse à confirmer, §14 Q20). Cocher une fiche la marque révisée (date, `lastReviewedAt`). **Les « passes » (1re, 2e, 3e) disparaissent de l'interface** : chaque fiche affiche « révisée N fois » (nombre de coches ; champ optionnel ajouté, migration testée ; `pass` reste dans les anciennes données). Le planificateur et `revisionTasks` ne sont plus utilisés par l'interface mais **restent dans les données et l'import** (anciens exports acceptés). Carte « Demander conseil à Claude » : plus de séances « manquées » ni de « planning », remplacés par les fiches cochées (et le temps chronométré une fois P2-M18 livré). Option : indice d'urgence par matière (poids du DS × proximité × maîtrise), sans horaire | Aucune heure de révision affichée nulle part ; cocher une fiche la marque révisée avec sa date ; import d'un ancien export toujours accepté ; `frozenBackup.test.ts` vert ; migration testée si le schéma change ; textes du bilan pour Claude testés ligne à ligne ; sortie **avec** P2-M18 | — (ordre choisi : après P2-M16) | à faire |
+| **P2-M18** — Chronomètre | V2.4 | Chronomètre façon Focus Tree : choisir matière, fiche ou chapitre et type d'activité (cours, exercices, fiche, entraînement), démarrer, mettre en pause, arrêter ; saisie manuelle si oubli ; alimente le graphique « Cette semaine », le temps par matière, le bloc révision (« fiche X, 30 min ») et un bilan de la semaine. Nouvelle collection `studySessions` (date, début `HH:mm`, durée en minutes, matière, fiche ou chapitre, type ; nouvelle `SCHEMA_VERSION`, 9 si rien ne la change avant). Le chronomètre en cours est gardé dans une clé à part (`dashboard-cours:timer`, heure de départ en millisecondes, hors des données et des exports) pour survivre à la fermeture de l'onglet ; à l'arrêt il est converti en date + début + durée (§7.3). Remplace P2-M12 et les idées 3 et 8 | Un chronomètre survit au rechargement ; une session saisie à la main apparaît dans les graphiques ; migration testée, test figé vert ; utilisable d'une main sur téléphone ; mouvement réduit respecté | P2-M17 (même sortie) | à faire |
+| **P2-M19** — Niveaux de maîtrise par chapitre | V2.4 | Échelle commune de **0 à 4** par chapitre, avec des libellés selon le type de matière (§14 Q19). **Matières scientifiques** : 0 pas encore appris, 1 cours appris, 2 exercices de base faits ou commencés, 3 approfondissement, 4 niveau bac et sujets difficiles. **Matières littéraires** : 0 sujet et connaissances non appris, 1 peu maîtrisé, 2 moyen, 3 bien (forme bien, contenu bien à moyen), 4 excellent (forme et contenu excellents) ; chaque sujet d'entraînement fait reçoit son niveau et une note libre (forme, contenu). **Le niveau 1 des matières scientifiques est dérivé** (toutes les fiches du chapitre maîtrisées : pas de double saisie) ; les autres niveaux se règlent à la main. `Chapter.status` existant conservé ; champs ajoutés optionnels, migration, import et export, consigne du Projet mise à jour | Le niveau 1 d'un chapitre scientifique se met à jour tout seul ; migration testée, test figé vert ; un chapitre existant garde son statut | P2-M18 | à faire |
+| **P2-M20** — Type d'échéance « évaluation » | V2.5 | Nouveau type `evaluation` (petite évaluation en cours, contrôle sur 10, QCM) dans `DEADLINE_TYPES`, importance 1 par défaut ; choisi dans le formulaire d'échéance et d'agenda ; import, export et consigne du Projet mis à jour ; affichage dans Aujourd'hui, Échéances, Agenda et Planning (compté comme échéance, pas comme DS). Les échéances déjà saisies en « autre » (par exemple QCM Chimie) restent telles quelles, modifiables à la main | Une évaluation se crée, se range par matière et rattache des fiches ; ancien export accepté ; test figé vert | P2-M17 | à faire |
+| **P2-M21** — Aperçu et plein écran (chapitres et fiches) | V2.5 | Dans la page Matière, un chapitre ou une fiche affiche un **aperçu** (premières lignes) et un bouton **« Ouvrir en plein écran »** vers une page pleine largeur (route dédiée, retour au même endroit) ; même comportement sur téléphone. Aucune donnée nouvelle | Aperçu court sans coupure au milieu d'une formule ; plein écran lisible dans les deux thèmes à 1280 et 390 px ; retour conservant la position | — | à faire |
+| **P2-M22** — Profil de prof : résumé et profil complet | V2.5 | La carte du profil affiche un **résumé** (attentes et pièges, déjà dans les données) ; un bouton en haut à gauche de l'onglet ouvre le **profil complet** (`methodNotes`, Markdown) en pleine largeur. Aucune donnée nouvelle | Résumé tenant dans la carte ; profil complet lisible ; aucun changement du schéma | P2-M21 (composant plein écran) | à faire |
+| **P2-M23** — Profil d'élève et copies numérisées | V2.5 | Onglet « Mon profil » par matière, à côté du profil de prof : points forts et faibles, **copies numérisées** (évaluations, DS, compositions) avec note et analyse, **sujets d'entraînement** numérisés et corrigés. **Copies de référence** de très bons élèves : dans le profil du prof, avec ce qu'elles réussissent et ce dont s'inspirer ; **anonymisées** (pas de nom d'élève). Fichiers (images, PDF) dans le **stockage de fichiers du service en ligne**, jamais dans le stockage du navigateur (limite de taille) ; taille maximale, suppression et règles d'accès par compte | Un fichier déposé n'est visible que de son propriétaire (test) ; suppression effective ; limite de taille expliquée à l'utilisateur ; aucun fichier dans le dépôt | P2-M14, P2-M22 | à faire |
+| **P2-M24** — Claude connecté à l'app | V2.6 | Claude (chat, Projet « Cours - App ») lit et modifie les données de Romain **sans passer par l'import et l'export** (corriger une fiche, ajouter un DS) via un **accès authentifié** du serveur (connecteur ou API, choix au cadrage : §14 Q18). Jeton à portée limitée, révocable ; **compte de Romain seulement** ; consomme les limites de son abonnement Claude, pas d'API payante ; l'IA reste **hors de l'application** (§13, 2026-11-18). Remplace le copier-coller de « Demander conseil à Claude » (V2.1-d), gardé en secours | Claude modifie une fiche et le changement apparaît dans l'app ; un jeton révoqué ne marche plus ; aucun accès aux comptes des autres ; aucun secret dans le dépôt ; plan de cadrage validé avant de coder | P2-M14, P2-M15 | à cadrer |
+| **P2-M25** — Tâches planifiées du soir | V2.6 | Tâches planifiées côté Claude, en semaine, le soir : relire les fiches et les DS à venir, demander ce qui a été fait (cours, devoirs, révisions) et mettre à jour les données grâce à P2-M24. Une tâche planifiée ne peut pas attendre la réponse en direct : elle prépare les questions et prévient, et Romain répond dans le chat. Peu de code : surtout des consignes | Le soir, Romain reçoit le bilan à compléter ; ses réponses mettent à jour fiches, devoirs et temps ; aucune modification sans confirmation sur les éléments supprimés | P2-M24 | à faire |
+| **P2-M26** — Refonte graphique avancée (début de la V3) | V3 | Thèmes et couleurs supplémentaires, au choix manuel ; **couleur de matière partout** (échéances, DS, QCM, jours J-x, barres, graphiques) via `subjectDisplay` à partir de `Subject.color` (donnée existante : aucune migration) ; nouvelles palettes dans `tokens.ts` | Contrastes testés dans **chaque** palette ; chaque matière reconnaissable d'un coup d'œil dans la liste des échéances ; thème conservé hors du store ; mouvement réduit respecté | Toutes les V2.x | à faire |
+
+Petits jalons techniques à placer quand c'est utile : découpage du bundle, sauvegarde automatique. (Annonce de mise à jour et nettoyage de §11 n° 14 : faits en V1-F.)
+
+### §12.1 Modèle Claude et effort par mission
+Règles de choix (décision du 2026-11-29, jugement de Claude, **consommation non mesurée** : à ajuster après les deux premières missions en notant la consommation réelle dans le journal) :
+- **Sonnet 5.5** par défaut. **Opus 5.5** pour ce qui touche la sécurité, les comptes, les fichiers privés ou le risque de perdre des données.
+- **Haiku 5.5** : non utilisé (seulement pour une retouche de texte sans code, si besoin).
+- **Effort moyen** par défaut ; **élevé** pour un changement de schéma avec migration, un retrait transversal ou une logique de calcul. **Jamais au-dessus d'élevé** (pas de niveau supérieur sauf blocage décidé par Romain).
+- Le **cadrage** (plans de P2-M14 et P2-M24) se fait dans le chat avec Claude, avant de lancer Claude Code.
+- P2-M20, P2-M21 et P2-M22 peuvent se lancer dans la même session (titre `Mission M20-M22 V2.5`) ; P2-M17 et P2-M18 aussi (`Mission M17-M18 V2.4`).
+
+| Jalon | Modèle | Effort | Pourquoi | Titre de session |
+|---|---|---|---|---|
+| P2-M14 — Stockage et comptes | Opus 5.5 | élevé | Sécurité des comptes, règles d'accès, migration des données de Romain sans perte | `Mission M14 V2.2` |
+| P2-M15 — Synchronisation | Opus 5.5 | élevé | Conflits de synchronisation, risque de perte de données | `Mission M15 V2.2` |
+| P2-M16 — Téléphone | Sonnet 5.5 | moyen | Mise en page adaptative ; à vérifier sur un vrai iPhone | `Mission M16 V2.3` |
+| P2-M17 — Révisions sans horaires | Sonnet 5.5 | élevé | Retrait transversal du planificateur de l'interface, beaucoup de tests à réécrire, aucune donnée perdue | `Mission M17 V2.4` |
+| P2-M18 — Chronomètre | Sonnet 5.5 | élevé | Nouvelle collection, migration, graphiques rebranchés | `Mission M18 V2.4` |
+| P2-M19 — Niveaux de maîtrise | Sonnet 5.5 | moyen | Champs optionnels et écrans simples | `Mission M19 V2.4` |
+| P2-M20 — Type « évaluation » | Sonnet 5.5 | moyen | Petite extension d'énumération, import et consigne | `Mission M20 V2.5` |
+| P2-M21 — Aperçu et plein écran | Sonnet 5.5 | moyen | Interface seulement | `Mission M21 V2.5` |
+| P2-M22 — Profil de prof résumé et complet | Sonnet 5.5 | moyen | Interface seulement, données existantes | `Mission M22 V2.5` |
+| P2-M23 — Profil d'élève et copies | Opus 5.5 | élevé | Fichiers privés (copies), règles d'accès, limites de taille | `Mission M23 V2.5` |
+| P2-M24 — Claude connecté | Opus 5.5 | élevé | Authentification d'un accès externe en écriture | `Mission M24 V2.6` |
+| P2-M25 — Tâches planifiées du soir | Sonnet 5.5 | moyen | Surtout des consignes et un réglage, peu de code | `Mission M25 V2.6` |
+| P2-M10 — Cycle et suivi | Sonnet 5.5 | élevé | Formules de moyenne, module activé par compte | `Mission M10 V2.7` |
+| P2-M26 — Refonte graphique avancée | Sonnet 5.5 | élevé | Design et contrastes dans chaque palette ; passer à Opus 5.5 en effort moyen si le rendu déçoit | `Mission M26 V3` |
+| P2-M13 — Parcoursup (V4) | à décider | à décider | Périmètre à définir au lancement | `Mission M13 V4` |
+
+---
+
+## §13 Décisions
+
+| Date | Décision | Raison | Statut |
+|---|---|---|---|
+| 2026-11-18 | Site web installable (PWA) plutôt qu'application de bureau | Usage principal sur PC, simplicité (SPEC §2.1) | En vigueur |
+| 2026-11-18 | Pas de synchronisation : un appareil, sauvegarde par export JSON | Simplicité, vie privée (SPEC §2.2) | En vigueur, à réexaminer (§14 Q6) |
+| 2026-11-18 | Aucune IA dans l'application : calculs déterministes | Fiabilité ; Claude intervient par le chat et l'import (SPEC §2.3) | En vigueur |
+| 2026-11-18 | Dépôt privé ; site public sans donnée personnelle | Les données restent dans le navigateur (SPEC §2.4) | En vigueur |
+| 2026-11-18 | Mise en ligne dès M0 ; aucun bandeau parasite en production | SPEC §2.5 et §2.7 | Fait, vérifié |
+| 2026-11-18 | Esthétique soignée renvoyée à la phase 2 | SPEC §2.6 | → §10.3 |
+| 2026-11-18 | Stack figée (§4.1), dont Tailwind 3 avec une configuration qui lit `src/ui/tokens.ts` | Tokens centralisés, configuration en TypeScript | En vigueur |
+| 2026-11-18 | `HashRouter` | Pas de 404 au rechargement, aucune configuration serveur | En vigueur |
+| 2026-11-18 | Pas de backend : localStorage via Zustand `persist`, avec migrations | Simplicité, hors-ligne, vie privée | En vigueur |
+| 2026-11-18 | Moteur Markdown maison plutôt que react-markdown | Pas de nouvelle dépendance sans accord ; rendu sûr sans HTML | Provisoire (§14 Q4) |
+| 2026-11-18 | Un seul écran d'import (Importer) ; Paramètres y renvoie | Une seule interface complète (aperçu, erreurs) | En vigueur |
+| 2026-11-18 | Import strict et sans suppression ; statuts de révision conservés par défaut | Fiabilité ; ne pas perdre la progression quand Claude renvoie une fiche | En vigueur |
+| 2026-11-18 | Format d'import étendu à `revisionTasks` | Sauvegardes complètes | En vigueur |
+| 2026-11-18 | Planificateur : renumérotation des passes, passes ordonnées, étalement, placement au plus tôt | Première révision complète, résultat simple et prévisible | En vigueur (placement à revoir, §10.4) |
+| 2026-11-18 | Planning généré à la demande, avec empreinte pour signaler qu'il est périmé ; id de séances déterministes | Pas de séances qui bougent toutes seules ; régénérations stables | En vigueur |
+| 2026-11-18 | Plusieurs jalons par session, un commit par jalon, push sur demande | Rythme de travail (CLAUDE.md) | En vigueur |
+| 2026-11-18 | Données personnelles dans un fichier d'import hors dépôt | Vie privée | En vigueur |
+| 2026-11-18 | Contrastes vérifiés par un test ; animations coupées en « mouvement réduit » | Accessibilité | En vigueur |
+| 2026-11-18 | Documentation de référence : `conception.md` + `conception-resume.md` ; `SPEC.md` devient historique | Une source à jour, lisible par sections | En vigueur |
+| 2026-11-19 | L'Agenda (vues jour, semaine, mois, liste) remplace l'écran Semaine ; `/semaine` y mène | Un seul endroit pour tout ce qui est daté (§14 Q1) | En vigueur |
+| 2026-11-19 | Un événement avec horaire bloque le temps de révision par défaut | Recommandation suivie (§14 Q2) | En vigueur |
+| 2026-11-19 | Popover, menus, messages et glisser-déposer faits maison | Pas de nouvelle dépendance (§14 Q5) | En vigueur |
+| 2026-11-19 | Vacances saisies à la main ; parité des semaines par une semaine paire de référence (numéros de semaine ISO) | Pas d'appel réseau ; s'adapte à l'établissement (§14 Q7, Q8) | En vigueur |
+| 2026-11-22 | Récurrence mensuelle : un événement du 29 au 31 tombe le dernier jour des mois plus courts ; sans semaine de référence, la parité est comptée depuis le lundi 2026-01-05 | Avant, l'événement sautait ces mois ; le numéro ISO donnait deux semaines impaires de suite fin 2026 (53 semaines) | En vigueur |
+| 2026-11-23 | Versions : V1 (jusqu'à P2-M5 + finitions), V2 (refonte, sans rien ressaisir), V3 (idées validées) | Livrer une V1 utilisable tout de suite (mission finitions) | En vigueur |
+| 2026-11-23 | Un événement annuel du 29 février tombe le 28 les autres années | Cohérent avec la récurrence mensuelle | En vigueur |
+| 2026-11-23 | Import jusqu'à 5 Mo ; copie brute du stockage avant toute migration ; test figé de la V1 | Une sauvegarde doit toujours pouvoir être restaurée ; aucune mise à jour ne doit perdre de données | En vigueur |
+| 2026-11-23 | P2-M6 fait dans la foulée de la V1, sur la même branche | Demande de Romain | Fait |
+| 2026-11-23 | Préférences du planificateur facultatives et par défaut inactives ; plage préférée essayée jour par jour (le jour cible reste prioritaire) ; séance manquée = jour passé ou finie avant l'heure actuelle | Comportement prévisible ; aucun changement pour qui ne règle rien | En vigueur |
+| 2026-11-24 | Refonte V2 faite **en un bloc**, sans moodboard validé d'avance ; retouches dans une seconde passe sur la même PR (pas de V2.1) | Romain veut une V2 rapide et juge sur l'aperçu | En vigueur |
+| 2026-11-24 | Thèmes clair et sombre au choix **manuel** ; préférence dans la clé `dashboard-cours:theme`, hors du store, non exportée | La V2 ne touche pas aux données (§5.5) | En vigueur |
+| 2026-11-24 | Police dédiée auto-hébergée (`@fontsource-variable`), illustrations SVG en ligne ; Playwright en `devDependency` autorisé pour les captures de vérification | Choix de Romain ; aucune dépendance au bundle sauf la police | En vigueur |
+| 2026-11-24 | Interface responsive dès la V2 (barre du bas sous `md`) ; Agenda semaine et mois sur téléphone en V3.1 | On ne dessine pas deux fois | En vigueur |
+| 2026-11-24 | V3 = stockage en ligne, comptes et synchronisation ; V3.1 = téléphone ; V4 = idées (notes, formules, séance, Parcoursup) | Romain veut ses données sur plusieurs ordinateurs avant le téléphone ; remplace « Sans serveur pour l'instant » (Q6) | En vigueur |
+| 2026-11-19 | Bilan du soir : journal du jour + devoirs analysés localement (sans IA), avec aperçu | Besoin exprimé par Romain ; principe « pas d'IA dans l'app » | En vigueur |
+| 2026-11-19 | Idées retenues et ordre : notes et moyennes avec graphiques, formules KaTeX, mode séance, Parcoursup | Choix de Romain (§14 Q9) | En vigueur |
+| 2026-11-19 | `PROMPT_DEMARRAGE.md` supprimé | Périmé (§14 Q14) | Fait |
+| 2026-11-24 | Identité V2 bleu → violet → rouge, avec le rouge de la marque (framboise) distinct du rouge d'urgence (vermillon) | Goût de Romain (bleu et rouge ensemble, un peu de violet pour adoucir) ; le rouge signale déjà l'urgence dans l'app | En vigueur |
+| 2026-11-24 | V2 validée telle quelle : thème sombre par défaut, bandeau d'accueil toujours sombre, barre du bas à cinq entrées + « Plus » | Aperçu Vercel regardé par Romain, aucune retouche demandée | En vigueur |
+| 2026-11-25 | Parité des semaines : réglage facultatif « Suivre le numéro de semaine » (numéro ISO aligné sur la semaine de référence), inactif par défaut | Le lycée de Romain repart en « paire » le 04/01/2027 après le 14/12/2026 « paire » ; l'alternance simple se décalait après Noël | En vigueur |
+| 2026-11-29 | **Révisions sans horaires** : plus de séances planifiées ni d'alerte de surcharge dans l'interface ; fiches à cocher (fait / à faire) ; Planning = les **2 prochains DS** (glissants) + leurs fiches à faire, sans heure. Le planificateur et `revisionTasks` restent dans les données, sans suppression | Romain ne peut pas tenir des horaires (une fiche prend plus ou moins de temps), ne sait pas quels chapitres seront interrogés longtemps à l'avance, et le planning s'étendait jusqu'au 30 mai 2027 | En vigueur (P2-M17) |
+| 2026-11-29 | Le **temps de révision est mesuré** par un chronomètre (matière, fiche ou chapitre, type) au lieu d'être planifié ; remplace le mode séance (P2-M12) | Remplir les graphiques et le bilan avec le temps réel, sans planification | En vigueur (P2-M18) |
+| 2026-11-29 | **Stockage en ligne en premier, plusieurs comptes dès le départ** (Romain et 2 ou 3 amis), même si l'app reste personnelle pour l'instant | Ajouter les comptes après coup coûterait plus cher ; Romain veut pouvoir la partager à quelques amis | En vigueur (P2-M14) |
+| 2026-11-29 | **Pas d'agent IA dans l'application** (clé API payante, hors budget) ; Claude accède aux données **depuis l'extérieur** (Projet Claude) par un accès authentifié, sur le compte de Romain, avec les limites de son abonnement | « Aucune IA dans l'application » (2026-11-18) reste vrai ; coût de l'API | En vigueur (P2-M24) |
+| 2026-11-29 | Temps d'écran ajouté au module « Cycle et suivi » (P2-M10), en **saisie manuelle quotidienne** : une PWA ne peut pas lire le Temps d'écran d'iOS, et le nouveau stockage n'y change rien. Une lecture automatique demanderait une application iOS native (autorisations Apple dédiées), hors périmètre | Romain veut suivre son temps d'écran à côté du sommeil et des notes | En vigueur (P2-M10) |
+| 2026-11-29 | Module « Cycle et suivi » (notes, sommeil) **activé par réglage de compte**, masqué par défaut pour les autres. Masquer n'est pas protéger : la confidentialité repose sur les comptes et les règles d'accès | Romain ne veut pas que son établissement ou ses amis voient ces outils | En vigueur (P2-M10) |
+| 2026-11-29 | Petites évaluations : **type d'échéance « évaluation »** (pas une catégorie d'événement) | Lien avec les fiches du programme, la note et les listes d'échéances | En vigueur (P2-M20) |
+| 2026-11-29 | Niveau de maîtrise « cours appris » d'un chapitre **dérivé** des fiches maîtrisées (fiche et cours = même chose pour Romain) ; niveaux supérieurs saisis à la main | Pas de double saisie | En vigueur (P2-M19) |
+| 2026-11-29 | **Planning = les 2 prochains DS**, glissants (dès qu'un DS est passé, le suivant entre) ; échelle de maîtrise commune de **0 à 4**, libellés littéraires donnés par Romain (excellent, bien, moyen, peu maîtrisé, non appris) | Romain a des DS tous les lundis : le planning couvre 8 à 14 jours, sans horizon fixe en jours | En vigueur (P2-M17, P2-M19) |
+| 2026-11-29 | **Plus de « passes »** (1re, 2e, 3e) : chaque fiche affiche « révisée N fois » | Romain ne s'en sert pas et ne les comprenait pas ; sans séances planifiées, elles n'ont plus de sens | En vigueur (P2-M17) |
+| 2026-11-29 | Versions réorganisées : V2.2 stockage, V2.3 téléphone, V2.4 révisions sans horaires, V2.5 agenda et matières, V2.6 Claude connecté, V2.7 suivi, **V3 = refonte graphique avancée**, V4 = Parcoursup. Chaque mission a un **modèle et un effort** fixés (§12.1) : Sonnet 5.5 par défaut, Opus 5.5 pour sécurité et fichiers, jamais au-dessus d'effort élevé | Priorités de Romain (stockage d'abord, téléphone au début) ; limites d'abonnement | En vigueur |
+| 2026-11-29 | **Une mission = une session Claude Code** : prompt détaillé écrit par Claude dans le chat, à coller tel quel ; titre de session `Mission M<n> V<version>` (§8.6, §12.1) | Une session par mission garde le contexte propre ; un prompt complet rend Claude Code efficace ; un titre fixe retrouve vite les sessions | En vigueur |
+
+---
+
+## §14 Questions ouvertes
+
+| # | Question | Recommandation de Claude | Bloque |
+|---|---|---|---|
+| Q1 | L'Agenda remplace-t-il l'écran Semaine ? | **Oui** : un seul écran Agenda (vues mois, semaine, jour, liste), dont la vue semaine est la grille actuelle ; `/semaine` y mène | P2-M4 |
+| Q2 | Les événements de l'agenda bloquent-ils le temps de révision ? | **Oui par défaut** pour les événements avec horaire, avec une case « ne bloque pas » | P2-M4 |
+| Q3 | Faut-il un export vers le calendrier du téléphone (.ics) ? | **Oui**, en petit jalon après l'Agenda (fichier généré localement) | après P2-M5 |
+| Q4 | Garder le moteur Markdown maison ou passer à react-markdown ? Afficher des formules ? | **Tranché le 2026-11-25** : moteur maison conservé, formules avec KaTeX (dépendance validée par Romain), chargé à la demande | idée 13 |
+| Q5 | Popover, menus et glisser-déposer : faits maison ou bibliothèque ? | Maison pour le popover, le menu et les messages ; bibliothèque (dnd-kit par exemple) seulement si le glisser-déposer maison est fragile au tactile ou au clavier | P2-M1, P2-M2 |
+| Q6 | Synchroniser PC et téléphone ? Avec ou sans serveur ? | **Tranché le 2026-11-24** : avec un serveur, en V3 (comptes, stockage en ligne, copie locale conservée) ; le téléphone suit en V3.1. Détails en Q15 | P2-M14 |
+| Q7 | Vacances : saisie manuelle ou calendrier officiel ? | Saisie manuelle des périodes (et import JSON), pas d'appel réseau | P2-M3 |
+| Q8 | Comment définir la parité des semaines ? | Par une semaine paire de référence, dans les réglages | P2-M3 |
+| Q9 | Quelles idées de §10.5 garder, et dans quel ordre ? | Parcoursup en premier (calendrier), puis formules (13), mode séance + auto-évaluation (3 et 4), notes et moyennes (2) | P2-M10+ |
+| Q10 | Refonte : thème sombre ? police dédiée ? | **Tranché le 2026-11-24** : thèmes clair et sombre au choix manuel, police dédiée auto-hébergée, quelques illustrations simples (§10.3) | — |
+| Q11 | Faire évoluer le format d'import en v1 (champs additifs) ou passer en v2 ? | Champs optionnels ajoutés en v1 ; `version: 2` avec conversion dès qu'un changement est incompatible (quiz, nouvelles structures) | P2-M2, P2-M4 |
+| Q12 | De vraies notifications push ? | Non (il faudrait un serveur) ; des rappels locaux suffisent | idée 9 |
+| Q13 | Annoncer les nouvelles versions de l'application ? | Oui, avec un bouton Recharger, sans rechargement automatique | petit jalon |
+| Q14 | ~~Que faire de `PROMPT_DEMARRAGE.md` ?~~ | **Tranché le 2026-11-19** : supprimé | — |
+| Q15 | Quel service pour le stockage en ligne et les comptes (V2.2) ? | **Supabase** (comptes par lien magique, base Postgres, règles de sécurité par ligne, formule gratuite suffisante) : le plus court chemin pour un seul développeur ; alternative : Firebase. À cadrer en début de P2-M14 : modèle de synchronisation (un document `AppData` versionné par utilisateur, conflits présentés à Romain), vie privée, coût, sauvegarde | P2-M14 |
+| Q16 | Parcoursup (P2-M13) doit-il passer avant la fin des versions V2.x ? | Les vœux se font de janvier à mars 2027. Si l'outil doit servir pour cette période, le remonter avant la V3 ; sinon il n'arrivera qu'en V4, après les vœux | ordre des versions |
+| Q17 | Garder la notion de **passes** (1re, 2e, 3e) d'une fiche maintenant que les séances disparaissent ? | **Tranché le 2026-11-29** (recommandation suivie) : retirées de l'interface, remplacées par un compteur « révisée N fois » (coches, dates, minutes du chronomètre) ; `pass` reste dans les anciennes données | P2-M17 |
+| Q18 | Comment Claude accède-t-il aux données : connecteur distant authentifié ou API du serveur avec consigne dans le Projet ? (Romain : à voir avec P2-M24) | À cadrer en début de P2-M24 ; connecteur authentifié probable (jeton révocable, portée limitée) ; à confirmer sur ce que le Projet Claude de Romain permet | P2-M24 |
+| Q19 | Échelle de maîtrise des matières littéraires | **Tranché le 2026-11-29** à partir des exemples de Romain (« forme et contenu excellents » ; « forme bien, contenu bien voire moyen » ; « peu maîtrisé » ; « sujet et connaissances non appris ») : échelle commune de 0 à 4, libellés littéraires 0 non appris, 1 peu maîtrisé, 2 moyen, 3 bien, 4 excellent ; libellés scientifiques en P2-M19 | P2-M19 |
+| Q20 | Combien de DS affiche-t-on dans le Planning ? | **Tranché le 2026-11-29** : les **2 prochains DS**, glissants (DS chaque lundi : de 8 à 14 jours). À confirmer : DS, composition et bac blanc comptent comme DS, pas les petites évaluations | P2-M17 |
+
+**Tranchées le 2026-11-19** (réponses de Romain, ou recommandation de Claude quand Romain s'y est fié) :
+- **Q1** : oui, l'Agenda remplace Semaine, avec des vues jour, semaine, mois (et liste).
+- **Q2** : recommandation suivie ; un événement avec horaire bloque le temps de révision par défaut (case pour désactiver).
+- **Q5** : recommandation suivie ; composants faits maison, sans nouvelle dépendance.
+- **Q7 et Q8** : recommandations suivies ; vacances saisies à la main, parité par une semaine paire de référence.
+- **Q9** : idées retenues, dans cet ordre : notes et moyennes avec graphiques (notes, moyennes, temps de révision), formules mathématiques (KaTeX), mode séance (à approfondir avant de le construire), puis Parcoursup.
+- **Nouveau besoin** : un « bilan du soir » dans l'Agenda, où Romain note ce qui s'est passé dans la journée et ses devoirs, qui vont directement dans le calendrier (§10.2).
+
+---
+
+## §15 Glossaire
+
+| Terme | Définition |
+|---|---|
+| **Fiche** | Contenu de cours en Markdown, rattaché à une matière, avec un statut de maîtrise |
+| **Statut** | `a_revoir`, `moyen` ou `maitrise` : il fixe la durée des séances (facteurs 1,5, 1 et 0,5) |
+| **Échéance** | DS, composition, bac blanc, oral ou autre : date, heure facultative, importance (1 à 3), périmètre |
+| **Périmètre** | Fiches concernées par une échéance ; une liste vide veut dire toutes les fiches de la matière |
+| **Passe** | Une des révisions prévues d'une fiche avant une échéance : 1 (J-7), 2 (J-3), 3 (J-1) |
+| **Séance** | Une passe placée dans le temps (`RevisionTask`) : date, début, fin, faite ou non |
+| **J-x** | Nombre de jours avant l'échéance ; « J-1 » = la veille |
+| **Créneau fixe** | Occupation qui revient chaque semaine (`BusySlot`) : cours, sport, trajet… |
+| **Indisponibilité ponctuelle** | Occupation datée (`ManualBlock`) : rendez-vous, sortie… |
+| **Temps libre** | Fenêtre de la journée moins les créneaux fixes, les indisponibilités et les échéances |
+| **Plafond quotidien** | Nombre maximal de minutes de révision par jour (semaine ou week-end) |
+| **Séance verrouillée** | Séance faite, passée ou déjà commencée : la régénération ne la touche pas |
+| **Séance épinglée** | (Phase 2) séance placée à la main que la régénération respecte |
+| **Empreinte** | Résumé des données utiles au planning ; si elle change, le planning est périmé |
+| **Bloc d'import** | Objet JSON `dashboard-import` v1, produit par le chat Claude ou par un export |
+| **Contexte pour Claude** | Texte copié depuis l'écran Importer qui liste les identifiants existants |
+| **Semaine paire / impaire** | Alternance de l'emploi du temps propre à l'établissement (phase 2) |
+| **Jalon** | Étape livrée en un commit (M0 à M8 en phase 1, P2-Mx en phase 2) |
+
+---
+
+## §16 Journal du document
+
+| Date | Modification | Par |
+|---|---|---|
+| 2026-11-18 | Création du dossier de conception à la fin de la phase 1 (M0 à M8) : état réel du code, règles, phase 2 (planning interactif, agenda, refonte, idées), feuille de route, décisions, questions ouvertes | Claude |
+| 2026-11-19 | Décisions de Romain : Agenda à la place de Semaine, bilan du soir, idées retenues et leur ordre (P2-M10 à P2-M13) ; `PROMPT_DEMARRAGE.md` supprimé | Claude |
+| 2026-11-19 | Nuit en autonomie : P2-M1 à P2-M5 faits (grille interactive, glisser-déposer et épingles, vacances et parité, Agenda jour / semaine / mois / liste, devoirs, bilan du soir) ; §3.2, §5 et §6 mis à jour ; `SCHEMA_VERSION` 5 ; exemple d'import `05` | Claude |
+| 2026-11-22 | Correctifs : récurrence mensuelle (29 au 31) et parité des semaines sans référence (§5.1, §13) ; tests ajoutés | Claude |
+| 2026-11-23 | Finitions de la V1 (branche `v1-finitions`) : PR n° 1 intégrée, 29 février, rappel à 7 jours, annonce de mise à jour, stockage et copie avant migration, test figé, import 5 Mo, bloc coupé, téléphone (séances, zones tactiles, vue jour), libellés ; versions V1 / V2 / V3 (§12) ; règles permanentes de protection des données (§5.5) ; mise en production (§8.4) ; détail dans [`journal-finitions-v1.md`](journal-finitions-v1.md) | Claude |
+| 2026-11-23 | P2-M6 : préférences du planificateur (début le week-end, pause, délai après le sport, plage préférée, séances manquées), `SCHEMA_VERSION` 6 (§5.1, §5.4, §6.1, §11, §12, §13) | Claude |
+| 2026-11-24 | Plan de la V2 (refonte en un bloc, thèmes clair et sombre manuels, animations, illustrations, police) et de la suite : V3 = stockage et comptes, V3.1 = téléphone, V4 = idées ; §1, §10.3, §12, §13, §14 (Q6, Q10, Q15, Q16) ; prompt de la mission : `prompts-et-consignes/06-prompt-v2-refonte.md` | Claude |
+| 2026-11-24 | V2 livrée en PR n° 4 (P2-M7 à P2-M9) : palettes claire et sombre en variables CSS, thème manuel (`dashboard-cours:theme`, sombre par défaut), police Manrope, composants `src/ui` refaits, composants d'animation, coque avec barre du bas, bandeau d'accueil, graphiques et illustrations ; §4.1, §4.2, §7.4, §9, §11, §12 ; détail dans [`journal-v2.md`](journal-v2.md). Police choisie : Manrope, grotesque géométrique très lisible en petit, avec chiffres tabulaires, qui n'est ni Inter ni la police système | Claude |
+| 2026-11-24 | V2, demande de Romain en cours de mission : identité bleu → violet → rouge (au lieu de menthe et pêche), fond noir teinté indigo, icônes refaites ; rouge de la marque séparé du rouge d'urgence (§9.1, §13) | Claude |
+| 2026-11-25 | Parité par numéro de semaine (`Settings.parityByWeekNumber`, `SCHEMA_VERSION` 7, migration et tests) ; mise en page de la carte Calendrier scolaire sur téléphone ; §5.1, §5.4, §10.4, §13 | Claude |
+| 2026-11-25 | V2.1-a : formules LaTeX (KaTeX + mhchem à la demande), alerte d'import sur les antislashs, consigne du chat en LaTeX, exemple 03 réécrit ; §4.1, §6.4, §11, §12, §14 Q4 | Claude |
+| 2026-11-25 | V2.1-b : chapitres (cours complet, statut de maîtrise, fiches rangées), `SCHEMA_VERSION` 8 et migration, planificateur par unités (fiche ou chapitre), import et export, contexte pour Claude, écrans Chapitre et Matière, exemple `06-chapitres.json`, consigne du chat ; test figé adapté à la nouvelle collection vide (données V1 toujours comparées à l'identique) ; §5.1, §5.2, §5.4, §6.1 | Claude |
+| 2026-11-25 | V2.1-c : programme des échéances par chapitres (suggestion depuis le dernier DS, maîtrise réglée dans le formulaire, enregistrement et annulation en une étape), préparation et description du programme en chapitres ; §12 (lignes V2.1) | Claude |
+| 2026-11-25 | V2.1-d : « Demander conseil à Claude » ([`coach.ts`](../src/features/importer/coach.ts), [`CoachCard.tsx`](../src/features/importer/CoachCard.tsx)) ; prompts du soir 0 (cours complet d'un chapitre) et 8 (conseil) ; §6.3, §12 | Claude |
+| 2026-11-25 | Version affichée (Paramètres → Version : version de `package.json` passée à 2.1.0, commit, date de construction) et recherche de mise à jour (à l'ouverture, au retour au premier plan, toutes les heures, et bouton « Vérifier les mises à jour ») : l'app installée sur l'iPhone ne recevait pas la V2.1 | Claude |
+| 2026-11-29 | Feuille de route réorganisée à la demande de Romain (idées dictées le même jour) : V2.2 à V2.7 et V3 (§12), nouveaux jalons P2-M17 à P2-M26, P2-M10 redéfini (cycle et suivi), P2-M12 absorbé par le chronomètre, modèle et effort par mission (§12.1), décisions (§13), questions Q17 à Q20 (§14), avertissement sur le planificateur (§6.1) ; aucun code modifié | Claude |
+| 2026-11-29 | Réponses de Romain : Planning = 2 prochains DS glissants (Q20), échelle de maîtrise littéraire 0 à 4 (Q19), passes à confirmer (Q17), accès de Claude reporté à P2-M24 (Q18) ; §12 (P2-M17, P2-M19), §13, §14 | Claude |
+| 2026-11-29 | Q17 tranchée : passes remplacées par « révisée N fois » (§12 P2-M17, §13, §14) | Claude |
+| 2026-11-29 | Règle « une mission = une session Claude Code » : §8.6 (prompt détaillé, titre `Mission M<n> V<version>`, limite de `/rename`), §12 règle 5, §12.1 (colonne « Titre de session »), §13 | Claude |
+| 2026-11-29 | Temps d'écran ajouté à P2-M10 (saisie manuelle, §12 et §13) | Claude |

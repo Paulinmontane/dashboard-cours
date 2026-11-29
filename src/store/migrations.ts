@@ -1,0 +1,108 @@
+import { COLLECTION_KEYS, createEmptyData, type AppData, type PlanMeta } from './data';
+
+/**
+ * Bump when the persisted shape changes, and add a step in {@link migrate} with a test.
+ * Never remove an old step: data saved by any earlier version must still load (conception §5.5).
+ */
+export const SCHEMA_VERSION = 8;
+
+/** NEVER CHANGE: the user's data lives under this key at the production address. */
+export const STORAGE_KEY = 'dashboard-cours:v1';
+
+/** Raw copy of the stored data, taken just before a migration (one copy, replaced by the next one). */
+export const MIGRATION_BACKUP_KEY = 'dashboard-cours:backup-before-migration';
+
+export type MigrationBackup = {
+  /** Local day of the copy (`YYYY-MM-DD`). */
+  savedOn: string;
+  /** Version of the data that was copied, and version of the code that migrated it. */
+  fromVersion: number;
+  toVersion: number;
+  /** Exact content of {@link STORAGE_KEY} before the migration. */
+  raw: string;
+};
+
+/** What is saved in localStorage: the user's data plus derived planner metadata. */
+export type PersistedState = AppData & { planMeta: PlanMeta | null };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readPlanMeta(value: unknown): PlanMeta | null {
+  if (!isRecord(value)) return null;
+  const { generatedAt, alerts, fingerprint } = value;
+  if (typeof generatedAt !== 'string' || typeof fingerprint !== 'string' || !Array.isArray(alerts)) return null;
+  return { generatedAt, fingerprint, alerts: alerts as PlanMeta['alerts'] };
+}
+
+/**
+ * Brings persisted data from any older version to the current shape.
+ * Missing collections or settings are filled with defaults; unknown keys are dropped.
+ */
+export function migrate(persisted: unknown, fromVersion: number): PersistedState {
+  const source = isRecord(persisted) ? persisted : {};
+  const data = createEmptyData();
+
+  // Version 0 -> 1: initial shape.
+  // Version 1 -> 2: new `slotExceptions` collection (filled with [] below) and optional `RevisionTask.pinned`.
+  // Version 2 -> 3: new `holidays` collection, optional `BusySlot.schoolDaysOnly` / `weeks`
+  // and `Settings.referenceEvenWeek`.
+  // Version 3 -> 4: new `events` collection (agenda).
+  // Version 4 -> 5: new `journal` collection (bilan du soir).
+  // Version 5 -> 6: optional planner preferences in `settings` (`dayStartWeekend`, `breakMin`, `afterSportMin`,
+  // `preferredWindow`, `replanMissed`). Absent means "as before": nothing to transform.
+  // Version 6 -> 7: optional `Settings.parityByWeekNumber` (week parity from the ISO week number). Absent means
+  // "as before" (alternation every week): nothing to transform.
+  // Version 7 -> 8 (V2.1): new `chapters` collection (filled with [] below), optional `Fiche.chapterId` and
+  // `Deadline.chapterIds`, and a revision task may target a chapter (`chapterId`) instead of a fiche: every
+  // stored task still has its `ficheId`, so nothing to transform.
+  // Future steps go here, e.g. `if (fromVersion < 9) { ... }`.
+  void fromVersion;
+
+  for (const key of COLLECTION_KEYS) {
+    const value = source[key];
+    if (Array.isArray(value)) (data[key] as unknown[]) = value;
+  }
+  if (isRecord(source.settings)) {
+    data.settings = { ...data.settings, ...(source.settings as Partial<AppData['settings']>) };
+  }
+  return { ...data, planMeta: readPlanMeta(source.planMeta) };
+}
+
+/**
+ * Copies the raw stored data to {@link MIGRATION_BACKUP_KEY} before it is migrated (newer or older
+ * version than the code), so an update or a rollback can never lose it silently. Never throws.
+ */
+export function backupBeforeMigration(storage: Storage, fromVersion: number, savedOn: string): boolean {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw === null) return false;
+    const backup: MigrationBackup = { savedOn, fromVersion, toVersion: SCHEMA_VERSION, raw };
+    const value = JSON.stringify(backup);
+    try {
+      storage.setItem(MIGRATION_BACKUP_KEY, value);
+    } catch {
+      // Storage full: the previous copy makes room for the new one.
+      storage.removeItem(MIGRATION_BACKUP_KEY);
+      storage.setItem(MIGRATION_BACKUP_KEY, value);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The copy taken before the last migration, if any. */
+export function readMigrationBackup(storage: Storage): MigrationBackup | null {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(MIGRATION_BACKUP_KEY) ?? 'null');
+    if (!isRecord(value)) return null;
+    const { savedOn, fromVersion, toVersion, raw } = value;
+    if (typeof savedOn !== 'string' || typeof fromVersion !== 'number' || typeof toVersion !== 'number' || typeof raw !== 'string')
+      return null;
+    return { savedOn, fromVersion, toVersion, raw };
+  } catch {
+    return null;
+  }
+}

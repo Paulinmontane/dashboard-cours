@@ -1,0 +1,207 @@
+import { useCallback, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { motion } from 'framer-motion';
+import { GraduationCap, MoreHorizontal } from 'lucide-react';
+import { BackupReminder } from '../features/settings/BackupReminder';
+import { Stagger } from '../ui/Stagger';
+import { ThemeToggle } from '../ui/ThemeToggle';
+import { Toaster } from '../ui/Toaster';
+import { useDismiss } from '../ui/useDismiss';
+import { isNavActive, navItems } from './navigation';
+import { UpdateNotice } from './UpdateNotice';
+
+const MAIN_ID = 'contenu';
+const pillSpring = { type: 'spring', stiffness: 520, damping: 40 } as const;
+
+function LogoMark({ size = 'h-9 w-9' }: { size?: string }) {
+  return (
+    <span className={`flex ${size} shrink-0 items-center justify-center rounded-[0.8rem] bg-gradient-brand text-primary-foreground shadow-glow`}>
+      <GraduationCap size={19} strokeWidth={2.25} aria-hidden="true" />
+    </span>
+  );
+}
+
+function Sidebar({ pathname }: { pathname: string }) {
+  return (
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border bg-surface/60 px-3 py-5 md:flex">
+      <Link to="/" className="mb-7 flex items-center gap-3 rounded-control px-2 py-1">
+        <LogoMark />
+        <span className="leading-tight">
+          <span className="block text-[0.95rem] font-bold tracking-tight text-brand">Dashboard Cours</span>
+          <span className="block text-caption text-muted">Terminale</span>
+        </span>
+      </Link>
+      <nav className="flex flex-col gap-1" aria-label="Navigation principale">
+        {navItems.map((item) => {
+          const active = isNavActive(item, pathname);
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              aria-current={active ? 'page' : undefined}
+              className={`group relative flex items-center gap-3 rounded-control px-3 py-2.5 text-sm transition-colors ${
+                active ? 'font-semibold text-primary' : 'font-medium text-muted hover:bg-surface-sunken/70 hover:text-text'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="sidebar-pill"
+                  className="absolute inset-0 rounded-control border border-primary/15 bg-primary-soft"
+                  transition={pillSpring}
+                />
+              )}
+              <Icon
+                size={18}
+                aria-hidden="true"
+                className="relative shrink-0 transition-transform duration-200 ease-out group-hover:scale-110"
+              />
+              <span className="relative">{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+      <div className="mt-auto border-t border-border pt-4">
+        <ThemeToggle withLabel className="w-full px-3 py-2.5" />
+      </div>
+    </aside>
+  );
+}
+
+function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, onClose, 'a[href], button');
+  return (
+    <motion.div
+      ref={ref}
+      id="nav-plus"
+      role="dialog"
+      aria-label="Plus"
+      className="fixed inset-x-3 z-40 rounded-card border border-border bg-surface-raised p-2 shadow-pop md:hidden"
+      style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.75rem)' }}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+    >
+      {navItems
+        .filter((item) => !item.inBottomBar)
+        .map((item) => {
+          const Icon = item.icon;
+          const active = isNavActive(item, pathname);
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={onClose}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-[48px] items-center gap-3 rounded-control px-3 text-sm font-semibold ${
+                active ? 'bg-primary-soft text-primary' : 'text-text hover:bg-surface-sunken'
+              }`}
+            >
+              <Icon size={18} aria-hidden="true" />
+              {item.label}
+            </Link>
+          );
+        })}
+      <ThemeToggle withLabel className="min-h-[48px] w-full px-3" />
+    </motion.div>
+  );
+}
+
+function BottomBar({ pathname }: { pathname: string }) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const closeMore = useCallback(() => setMoreOpen(false), []);
+  const moreActive = navItems.some((item) => !item.inBottomBar && isNavActive(item, pathname));
+  return (
+    <>
+      <nav
+        aria-label="Navigation rapide"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/85 backdrop-blur-xl md:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        <ul className="mx-auto grid max-w-lg grid-cols-6 px-1">
+          {navItems
+            .filter((item) => item.inBottomBar)
+            .map((item) => {
+              const active = isNavActive(item, pathname);
+              const Icon = item.icon;
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex min-h-[56px] flex-col items-center justify-center gap-1 text-[0.65rem] font-semibold ${
+                      active ? 'text-primary' : 'text-muted'
+                    }`}
+                  >
+                    <span className="relative flex h-7 w-12 items-center justify-center">
+                      {active && (
+                        <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-primary-soft" transition={pillSpring} />
+                      )}
+                      <Icon size={19} aria-hidden="true" className="relative" />
+                    </span>
+                    <span className="max-w-full truncate px-0.5">{item.label}</span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          <li>
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls="nav-plus"
+              onClick={() => setMoreOpen((open) => !open)}
+              className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-1 text-[0.65rem] font-semibold ${
+                moreActive || moreOpen ? 'text-primary' : 'text-muted'
+              }`}
+            >
+              <span className={`flex h-7 w-12 items-center justify-center rounded-full ${moreActive ? 'bg-primary-soft' : ''}`}>
+                <MoreHorizontal size={19} aria-hidden="true" />
+              </span>
+              Plus
+            </button>
+          </li>
+        </ul>
+      </nav>
+      {moreOpen && <MoreSheet pathname={pathname} onClose={closeMore} />}
+    </>
+  );
+}
+
+export function Layout() {
+  const { pathname } = useLocation();
+  return (
+    <div className="flex min-h-screen">
+      {/* A button rather than a "#contenu" link: with HashRouter, a hash link would change the route. */}
+      <button
+        type="button"
+        onClick={() => document.getElementById(MAIN_ID)?.focus()}
+        className="sr-only rounded-control bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+      >
+        Aller au contenu
+      </button>
+      <Sidebar pathname={pathname} />
+      <main id={MAIN_ID} tabIndex={-1} className="pb-bottom-nav min-w-0 flex-1 px-4 pt-5 focus:outline-none md:px-10 md:pb-12 md:pt-10">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-5 flex items-center justify-between md:hidden">
+            <Link to="/" className="flex items-center gap-2.5 rounded-control">
+              <LogoMark size="h-8 w-8" />
+              <span className="text-[0.95rem] font-bold tracking-tight text-brand">Dashboard Cours</span>
+            </Link>
+            <ThemeToggle className="h-11 w-11 justify-center" />
+          </div>
+          <UpdateNotice />
+          <BackupReminder />
+          {/* Remounted on each screen: short page transition, then the blocks in cascade. */}
+          <Stagger key={pathname}>
+            <Outlet />
+          </Stagger>
+        </div>
+      </main>
+      <BottomBar pathname={pathname} />
+      <Toaster />
+    </div>
+  );
+}

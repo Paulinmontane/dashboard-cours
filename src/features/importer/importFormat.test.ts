@@ -1,0 +1,287 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS } from '../../lib/schemas';
+import { makeData, makeDeadline, makeFiche, makeSubject, makeTeacher } from '../../test/fixtures';
+import {
+  hasBrokenFormula,
+  applyImport,
+  buildExport,
+  checkReferences,
+  describeIssuePath,
+  exportFileName,
+  extractJson,
+  formatSummaryLine,
+  MAX_IMPORT_BYTES,
+  parseImport,
+  previewImport,
+  type ImportPayload,
+} from './importFormat';
+
+const payload: ImportPayload = {
+  format: 'dashboard-import',
+  version: 1,
+  createdAt: '2026-11-17T21:30:00+01:00',
+  subjects: [makeSubject()],
+  teachers: [makeTeacher()],
+  fiches: [makeFiche(), makeFiche({ id: 'fiche-2', title: 'Chine' })],
+  deadlines: [makeDeadline()],
+};
+
+const errorsOf = (text: string): string[] => {
+  const result = parseImport(text);
+  if (result.ok) throw new Error('expected the import to be refused');
+  return result.errors;
+};
+
+describe('extractJson', () => {
+  const json = '{ "format": "dashboard-import", "version": 1 }';
+
+  it('keeps a bare JSON object', () => {
+    expect(extractJson(`  ${json}\n`)).toBe(json);
+  });
+
+  it('takes the content of a ```json block from a chat answer', () => {
+    expect(extractJson(`Voici le bloc :\n\n\`\`\`json\n${json}\n\`\`\`\n\nBonne révision !`)).toBe(json);
+  });
+
+  it('is not fooled by code fences inside a fiche', () => {
+    const withCode = JSON.stringify({ contentMd: 'Exemple :\n```python\nprint(1)\n```' }, null, 2);
+    expect(extractJson(`\`\`\`json\n${withCode}\n\`\`\``)).toBe(withCode);
+  });
+
+  it('cuts the text around an object without fences', () => {
+    expect(extractJson(`Voici : ${json} Fin.`)).toBe(json);
+  });
+
+  it('ignores a byte order mark', () => {
+    expect(extractJson(`${String.fromCharCode(0xfeff)}${json}`)).toBe(json);
+  });
+});
+
+describe('parseImport', () => {
+  it('accepts the documented format, bare or inside a chat answer', () => {
+    expect(parseImport(JSON.stringify(payload)).ok).toBe(true);
+    expect(parseImport(`Voilà :\n\`\`\`json\n${JSON.stringify(payload, null, 2)}\n\`\`\``).ok).toBe(true);
+  });
+
+  it('gives the line and column of a JSON syntax error', () => {
+    expect(errorsOf('{\n  "format": "dashboard-import",\n  oops\n}')[0]).toMatch(/^JSON invalide à la ligne 3, colonne 3/);
+  });
+
+  it('explains a truncated block', () => {
+    expect(errorsOf('{ "format": "dashboard-import", "version": 1, "fiches": [')[0]).toMatch(/^JSON incomplet/);
+  });
+
+  it('explains a chat answer cut in the middle of the block', () => {
+    const full = JSON.stringify(payload, null, 2);
+    // Cut after a closing brace: the text still ends with "}", but the fence and the outer object are not closed.
+    const cut = full.slice(0, full.indexOf('}') + 1);
+    expect(errorsOf(`Voici le bloc :\n\`\`\`json\n${cut}`)[0]).toMatch(/^JSON incomplet/);
+    expect(errorsOf(cut)[0]).toMatch(/^JSON incomplet/);
+  });
+
+  it('does not mistake brackets inside strings for a cut block', () => {
+    expect(errorsOf('{ "format": "dashboard-import", "note": "a { [ \\" b", oops }')[0]).toMatch(/^JSON invalide/);
+  });
+
+  it('rejects blocks over 5 MB and empty blocks', () => {
+    expect(errorsOf(' '.repeat(MAX_IMPORT_BYTES + 1))).toEqual(['Bloc trop volumineux (5 Mo maximum).']);
+    expect(errorsOf('   ')).toEqual(['Le bloc est vide.']);
+  });
+
+  it('requires the version', () => {
+    const { version: _version, ...withoutVersion } = payload;
+    void _version;
+    expect(errorsOf(JSON.stringify(withoutVersion))).toContain('Champ « version » : Version 1 attendue');
+  });
+
+  it('names the faulty item and field in French, with the technical path', () => {
+    const errors = errorsOf(
+      JSON.stringify({
+        ...payload,
+        fiches: [makeFiche(), { ...makeFiche({ id: 'fiche-2', title: 'Japon', courseDate: '2026-13-01' }), couleur: 'rouge' }],
+      }),
+    );
+    expect(errors).toContain('Fiche n°2 « Japon » › date du cours : Date inexistante (fiches[1].courseDate)');
+    expect(errors.some((e) => e.startsWith('Fiche n°2 « Japon » : Clé non reconnue') && e.endsWith('(fiches[1])'))).toBe(true);
+  });
+
+  it('says plainly when a field is missing', () => {
+    const { title: _title, ...withoutTitle } = makeFiche();
+    void _title;
+    expect(errorsOf(JSON.stringify({ ...payload, fiches: [withoutTitle] }))).toContain(
+      'Fiche n°1 « fiche-1 » › titre : Champ obligatoire manquant (fiches[0].title)',
+    );
+  });
+
+  it('rejects duplicate ids', () => {
+    expect(errorsOf(JSON.stringify({ ...payload, fiches: [makeFiche(), makeFiche()] }))).toContain(
+      'Fiche n°2 « Asie-Pacifique » › identifiant : Identifiant en double : « fiche-1 » (fiches[1].id)',
+    );
+  });
+});
+
+describe('describeIssuePath', () => {
+  it('describes root fields, lists, items and settings', () => {
+    expect(describeIssuePath([], {})).toBe('Bloc JSON');
+    expect(describeIssuePath(['fiches'], {})).toBe('Liste « fiches »');
+    expect(describeIssuePath(['deadlines', 0, 'ficheIds', 2], { deadlines: [{ title: 'DS' }] })).toBe(
+      'Échéance n°1 « DS » › fiches du périmètre (ficheIds) › n°3',
+    );
+    expect(describeIssuePath(['settings', 'dayEnd'], {})).toBe('Paramètres › fin de journée');
+  });
+});
+
+describe('applyImport', () => {
+  it('creates then updates by id (idempotent)', () => {
+    const once = applyImport(makeData(), payload);
+    const twice = applyImport(once, payload);
+    expect(twice).toEqual(once);
+    expect(once.fiches).toHaveLength(2);
+    expect(once.subjects[0].teacherId).toBe('prof-histoire');
+  });
+
+  it('never deletes existing items', () => {
+    const existing = makeData({ subjects: [makeSubject({ id: 'maths', name: 'Maths' })] });
+    const next = applyImport(existing, { format: 'dashboard-import', version: 1, subjects: [makeSubject()] });
+    expect(next.subjects.map((s) => s.id)).toEqual(['maths', 'histoire']);
+  });
+
+  it('keeps the teacher link when the incoming subject has none', () => {
+    const existing = applyImport(makeData(), payload);
+    const next = applyImport(existing, { format: 'dashboard-import', version: 1, subjects: [makeSubject({ coef: 4 })] });
+    expect(next.subjects[0]).toMatchObject({ coef: 4, teacherId: 'prof-histoire' });
+  });
+
+  it('can keep the revision progress of existing fiches', () => {
+    const existing = makeData({
+      subjects: [makeSubject()],
+      fiches: [makeFiche({ status: 'maitrise', lastReviewedAt: '2026-11-15' })],
+    });
+    const update: ImportPayload = {
+      format: 'dashboard-import',
+      version: 1,
+      fiches: [makeFiche({ contentMd: '# Nouveau contenu', status: 'a_revoir' })],
+    };
+    expect(applyImport(existing, update).fiches[0]).toMatchObject({ status: 'a_revoir', contentMd: '# Nouveau contenu' });
+    expect(applyImport(existing, update, { keepProgress: true }).fiches[0]).toEqual(
+      makeFiche({ contentMd: '# Nouveau contenu', status: 'maitrise', lastReviewedAt: '2026-11-15' }),
+    );
+  });
+});
+
+describe('previewImport', () => {
+  it('counts additions, updates and unchanged items', () => {
+    const existing = makeData({ subjects: [makeSubject()], fiches: [makeFiche()] });
+    const preview = previewImport(existing, payload);
+    expect(preview.errors).toEqual([]);
+    expect(preview.summary.map(formatSummaryLine)).toEqual([
+      'Matières : 1 mise à jour',
+      'Profils de profs : 1 ajout',
+      'Fiches : 1 ajout, 1 sans changement',
+      'Échéances : 1 ajout',
+    ]);
+    expect(preview.items.fiches).toEqual([
+      { id: 'fiche-1', label: 'Asie-Pacifique', change: 'unchanged' },
+      { id: 'fiche-2', label: 'Chine', change: 'new' },
+    ]);
+    expect(preview.nothingToDo).toBe(false);
+  });
+
+  it('has nothing to do when the same block is imported again', () => {
+    const preview = previewImport(applyImport(makeData(), payload), payload);
+    expect(preview.nothingToDo).toBe(true);
+  });
+
+  it('reports broken references', () => {
+    const preview = previewImport(makeData(), { format: 'dashboard-import', version: 1, fiches: [makeFiche()] });
+    expect(preview.errors).toEqual(['Fiche « Asie-Pacifique » : matière « histoire » introuvable']);
+  });
+
+  it('warns about past deadlines and empty fiches, and counts progress conflicts', () => {
+    const existing = makeData({ subjects: [makeSubject()], fiches: [makeFiche({ status: 'maitrise' })] });
+    const preview = previewImport(
+      existing,
+      {
+        format: 'dashboard-import',
+        version: 1,
+        fiches: [makeFiche({ contentMd: '  ' })],
+        deadlines: [makeDeadline({ title: 'Vieux DS', date: '2026-11-02' })],
+      },
+      { today: '2026-11-18' },
+    );
+    expect(preview.warnings).toEqual(['Échéance « Vieux DS » : date déjà passée (lun. 2 nov.).', 'Fiche « Asie-Pacifique » : contenu vide.']);
+    expect(preview.progressConflicts).toBe(1);
+  });
+
+  it('only flags the settings when they really change', () => {
+    const same = previewImport(makeData(), { format: 'dashboard-import', version: 1, settings: DEFAULT_SETTINGS });
+    expect(same.settingsReplaced).toBe(false);
+    expect(same.nothingToDo).toBe(true);
+    const changed = previewImport(makeData(), {
+      format: 'dashboard-import',
+      version: 1,
+      settings: { ...DEFAULT_SETTINGS, dayStart: '09:00' },
+    });
+    expect(changed.settingsReplaced).toBe(true);
+  });
+
+  it('accepts the week-number parity setting in a backup (version 7)', () => {
+    const settings = { ...DEFAULT_SETTINGS, referenceEvenWeek: '2026-11-30', parityByWeekNumber: true };
+    const result = parseImport(JSON.stringify({ format: 'dashboard-import', version: 1, settings }));
+    expect(result.ok && result.payload.settings).toEqual(settings);
+  });
+});
+
+describe('checkReferences', () => {
+  it('flags unknown fiches in a deadline scope', () => {
+    const data = makeData({ subjects: [makeSubject()], deadlines: [makeDeadline({ ficheIds: ['nope'] })] });
+    expect(checkReferences(data)).toEqual(['Échéance « DS n°2 » : fiche « nope » introuvable']);
+  });
+});
+
+describe('export', () => {
+  it('round-trips through parseImport', () => {
+    const data = applyImport(makeData(), { ...payload, settings: { ...DEFAULT_SETTINGS, lastExportAt: '2026-11-18' } });
+    const exported = buildExport(data, '2026-11-18T10:00:00.000Z');
+    const parsed = parseImport(JSON.stringify(exported));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(applyImport(makeData(), parsed.payload)).toEqual(data);
+  });
+
+  it('names the file with the local date', () => {
+    expect(exportFileName('2026-11-18')).toBe('dashboard-2026-11-18.json');
+  });
+});
+
+describe('formulas in an import block', () => {
+  // JSON text as the chat writes it: `contentMd` is given raw, backslashes included.
+  const block = (contentMd: string) =>
+    String.raw`{"format":"dashboard-import","version":1,"fiches":[{"id":"f1","subjectId":"s","title":"Ondes","courseDate":"2026-11-20","contentMd":"` +
+    contentMd +
+    String.raw`","tags":[],"status":"a_revoir"}]}`;
+
+  it('keeps formulas written with doubled backslashes', () => {
+    const result = parseImport(block(String.raw`$\\nu = \\frac{c}{\\lambda}$ et $\\theta$`));
+    expect(result.ok && result.payload.fiches?.[0].contentMd).toBe(String.raw`$\nu = \frac{c}{\lambda}$ et $\theta$`);
+    expect(result.ok && previewImport(makeData(), result.payload).warnings).toEqual([]);
+  });
+
+  it('warns when a single backslash broke a formula (\\frac became a form feed, \\theta a tab)', () => {
+    const result = parseImport(block(String.raw`$\frac{c}{x}$ et $\theta$`));
+    expect(result.ok).toBe(true);
+    expect(result.ok && hasBrokenFormula(result.payload.fiches![0].contentMd)).toBe(true);
+    expect(result.ok && previewImport(makeData(), result.payload).warnings).toEqual([
+      'Fiche « Ondes » : formule probablement abîmée (antislash non doublé dans le bloc). Demande au chat de doubler les \\.',
+    ]);
+  });
+
+  it('explains an invalid escape such as \\underline written with one backslash', () => {
+    const result = parseImport(block(String.raw`$\underline{x}$`));
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors[0]).toMatch(/antislash n’est pas doublé/);
+  });
+
+  it('does not flag ordinary text', () => {
+    expect(hasBrokenFormula('Ligne 1\nLigne 2\n- u_n est croissante\n\tIndenté')).toBe(false);
+  });
+});

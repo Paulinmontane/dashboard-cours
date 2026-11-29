@@ -1,0 +1,125 @@
+# Prompts du soir
+
+Chaque prompt se colle dans une conversation de ton **Projet Claude** (voir [`01-consigne-projet-claude.md`](01-consigne-projet-claude.md)).
+Remplace ce qui est entre `[CROCHETS]`.
+Commence toujours par coller le **contexte** : App → **Importer** → **Copier le contexte**.
+
+Ensuite : copie la réponse de Claude → App → **Importer** → colle → vérifie l'aperçu → **Appliquer l'import** → **Régénérer le planning**.
+
+---
+
+## 0. Le cours complet d'un chapitre (V2.1, une fois par chapitre)
+
+```text
+[COLLE ICI LE CONTEXTE COPIÉ DANS L'APP]
+
+Voici le chapitre [NUMÉRO] de [MATIÈRE] : « [TITRE] » (photos ou PDF du cours ci-dessous).
+Écris le COURS COMPLET de ce chapitre pour mon Dashboard Cours (un élément "chapters") :
+- toutes les définitions, propriétés et théorèmes avec leurs conditions, les démonstrations au programme,
+  les méthodes, des exemples et un exercice type corrigé, dans l'ordre du cours, avec des titres ## I., ## II.… ;
+- toutes les formules en LaTeX ($…$ dans le texte, $$…$$ pour les formules importantes), jamais « a/b » ;
+- suis fidèlement mon cours et complète seulement ce qui manque.
+Si le chapitre existe déjà dans le contexte, réutilise son id et renvoie-le en entier.
+Réponds uniquement avec le bloc json.
+
+[AJOUTE TES PHOTOS OU TES PDF]
+```
+
+Dans l'aperçu de l'import, laisse cochée **« Garder mes statuts de révision actuels »**.
+
+## 1. Fiches du cours du jour (le plus courant)
+
+```text
+[COLLE ICI LE CONTEXTE COPIÉ DANS L'APP]
+
+Voici mes notes du cours de [MATIÈRE] du [JJ/MM] (texte ou photos ci-dessous).
+Fais-en une fiche de révision courte pour mon Dashboard Cours, rangée dans son chapitre ("chapterId" du contexte) :
+- l'essentiel à retenir (définitions, formules en LaTeX, méthodes) ;
+- les pièges ou erreurs fréquentes s'il y en a ;
+- 3 à 5 questions d'auto-évaluation à la fin.
+Si le cours de ce jour complète le chapitre, renvoie aussi le chapitre entier mis à jour.
+Réponds uniquement avec le bloc json.
+
+[COLLE TES NOTES OU AJOUTE TES PHOTOS]
+```
+
+Plusieurs matières le même soir : refais ce prompt pour chaque matière, dans la même conversation (le contexte suffit une fois).
+
+## 2. Un DS ou une composition annoncés
+
+```text
+[COLLE ICI LE CONTEXTE COPIÉ DANS L'APP]
+
+Ajoute une échéance : [DS / composition / bac blanc / oral] de [MATIÈRE] le [JJ/MM] à [HH:MM], durée [DURÉE].
+Importance : [normal / important / très important].
+Ça porte sur les chapitres : [NUMÉROS OU TITRES].
+Mets ces chapitres dans "chapterIds" (ids du contexte) et laisse "ficheIds" vide.
+Réponds uniquement avec le bloc json.
+```
+
+## 3. Compléter ou corriger une fiche existante
+
+```text
+[COLLE ICI LE CONTEXTE COPIÉ DANS L'APP]
+
+Mets à jour la fiche [ID DE LA FICHE, copié du contexte] avec ces éléments en plus : [TES AJOUTS].
+Garde le même id et renvoie la fiche entière (le contenu remplace l'ancien).
+Réponds uniquement avec le bloc json.
+```
+
+Dans l'aperçu de l'import, laisse cochée **« Garder mes statuts de révision actuels »** pour ne pas perdre ton avancement.
+
+## 4. Ce que le prof attend (profil de prof)
+
+```text
+[COLLE ICI LE CONTEXTE COPIÉ DANS L'APP]
+
+Voici ce que mon prof de [MATIÈRE] attend en contrôle et ce qu'il reproche souvent : [TES REMARQUES, CORRECTIONS DE COPIE…].
+Crée ou mets à jour son profil (teachers) et relie-le à la matière (teacherId).
+Réponds uniquement avec le bloc json.
+```
+
+## 5. Événements, vacances, devoirs en lot
+
+En général, tu ajoutes ça directement dans l'app (Agenda, ou Paramètres → Calendrier scolaire, ou Bilan du soir pour les devoirs).
+Pour en ajouter beaucoup d'un coup :
+
+```text
+[COLLE ICI LE CONTEXTE COPIÉ DANS L'APP]
+
+Ajoute à mon agenda :
+[EXEMPLES : « vacances de Noël du 19/12 au 03/01 », « dentiste le 27/11 de 17h30 à 18h15 »,
+« anniversaire de Léa le 4/12 chaque année », « devoir de maths : exercices 12 p. 84 pour le 26/11 »]
+Réponds uniquement avec le bloc json.
+```
+
+## 6. Corriger une erreur d'import
+
+Si l'app refuse le bloc : clique sur **Copier les erreurs pour Claude**, puis dans la même conversation :
+
+```text
+L'app a refusé ton bloc. Voici les erreurs :
+
+[COLLE LES ERREURS]
+
+Corrige-les et renvoie le bloc json complet, sans rien d'autre.
+```
+
+## 7. Fiches à partir d'un chapitre du manuel ou d'un vieux cours
+
+```text
+[COLLE ICI LE CONTEXTE COPIÉ DANS L'APP]
+
+Fais une fiche de révision sur [CHAPITRE] de [MATIÈRE], niveau Terminale, à partir de ce document : [PHOTOS / TEXTE].
+Date du cours : [JJ/MM] (ou la date d'aujourd'hui si je ne sais pas).
+N'invente rien qui ne soit pas dans le document ou dans le programme officiel.
+Réponds uniquement avec le bloc json.
+```
+
+## 8. Demander conseil (V2.1)
+
+Dans l'app, sur **Aujourd'hui** ou **Importer**, carte **« Demander conseil à Claude »** : choisis *Que réviser ce soir ?*,
+*Bilan de la semaine* ou *Préparer la prochaine échéance*. L'app copie tout ce dont Claude a besoin : les identifiants,
+tes révisions faites et manquées des 14 derniers jours, les chapitres pas revus depuis longtemps, la préparation de tes
+échéances, ton planning des 7 prochains jours et tes derniers bilans du soir, suivis de la question. Colle le tout dans
+une conversation de ton Projet. Si Claude propose des changements, il termine par un bloc json à importer.
