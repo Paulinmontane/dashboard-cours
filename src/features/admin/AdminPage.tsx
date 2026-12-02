@@ -274,7 +274,7 @@ function NewAccountForm({ onCreate }: { onCreate: (email: string) => Promise<boo
       <h2 id="new-account-title" className="flex items-center gap-2 text-heading text-brand">
         <UserPlus size={20} aria-hidden="true" /> Ajouter un compte
       </h2>
-      <p className="mt-1 text-sm text-muted">Les inscriptions sont fermées : seules les adresses ajoutées ici peuvent se connecter (avec un code reçu par e-mail).</p>
+      <p className="mt-1 text-sm text-muted">Les inscriptions sont ouvertes : n’importe qui peut créer son compte depuis Paramètres → Compte en ligne. Ici, tu peux aussi en créer un pour quelqu’un. Chaque compte est privé : personne, même un admin, ne voit les cours d’un autre depuis l’app.</p>
       <form className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(event) => void submit(event)}>
         <Field label="Adresse e-mail" htmlFor="admin-new-email" className="sm:flex-1">
           <input id="admin-new-email" type="email" autoComplete="off" className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)} required />

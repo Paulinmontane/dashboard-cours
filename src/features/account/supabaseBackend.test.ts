@@ -67,13 +67,13 @@ function setup(respond: (call: Call) => { status?: number; body: unknown }) {
 }
 
 describe('Supabase backend', () => {
-  it('asks for a sign-in e-mail without ever creating an account', async () => {
+  it('asks for a sign-in e-mail, creating the account of a new address', async () => {
     const { backend, calls } = setup(() => ({ body: {} }));
     expect(await backend.sendCode(' eleve@example.test ')).toEqual({ ok: true, value: undefined });
     const call = calls.find((c) => c.url.includes('/auth/v1/otp'))!;
     expect(call.method).toBe('POST');
     expect(call.headers.get('apikey')).toBe(KEY);
-    expect(call.body).toMatchObject({ email: 'eleve@example.test', create_user: false });
+    expect(call.body).toMatchObject({ email: 'eleve@example.test', create_user: true });
     expect(call.url).toContain(`redirect_to=${encodeURIComponent('https://dashboard-cours.vercel.app/')}`);
   });
 

@@ -111,7 +111,7 @@ as $$
   ) end
 $$;
 
--- 6. Adding an account (sign-ups stay closed in the app: only an admin adds people).
+-- 6. Adding an account for someone (sign-ups are also open in the app).
 -- Creates a confirmed e-mail account with no password: the person signs in with the code sent by e-mail.
 create or replace function public.admin_create_account(new_email text)
 returns text

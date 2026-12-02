@@ -122,7 +122,7 @@ export interface CloudBackend {
   getUser(): Promise<CloudUser | null>;
   /** Called when the user signs in or out (in this tab or another). Returns the unsubscribe function. */
   onUserChange(listener: (user: CloudUser | null) => void): () => void;
-  /** Sends the sign-in e-mail (a link and a code). Only invited addresses get one. */
+  /** Sends the sign-in e-mail (a link and a code); a new address gets a new account (open sign-ups). */
   sendCode(email: string): Promise<CloudResult<void>>;
   /** Signs in with the code of the e-mail. */
   verifyCode(email: string, code: string): Promise<CloudResult<CloudUser>>;
@@ -196,7 +196,7 @@ export function setCloudBackendLoader(next?: Loader): void {
 
 const MESSAGES: Record<CloudErrorKind, string> = {
   offline: 'Pas de connexion au serveur. Réessaie plus tard : les données de ce navigateur ne sont pas touchées.',
-  'not-invited': 'Cette adresse n’a pas de compte. Le stockage en ligne fonctionne sur invitation.',
+  'not-invited': 'Les inscriptions sont fermées pour le moment : demande à l’administrateur de créer ton compte.',
   'bad-code': 'Code incorrect ou expiré. Vérifie le dernier e-mail reçu, ou demande un nouveau code.',
   'rate-limit': 'Trop de demandes d’e-mail. Attends quelques minutes avant de réessayer.',
   'signed-out': 'Ta connexion a expiré. Reconnecte-toi.',

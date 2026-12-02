@@ -64,7 +64,8 @@ Mise en production : branche de travail, pull request, sauvegarde depuis le site
 
 - Service : projet Supabase **dashboard-cours** (région Paris), séparé des autres projets.
   Scripts SQL dans [`docs/supabase`](docs/supabase) : 001 données, 002 fichiers des copies, 003 journal de Claude, 004 admin.
-- Connexion par code reçu par e-mail ; inscriptions fermées : un admin ajoute les comptes.
+- Connexion par code reçu par e-mail ; inscriptions ouvertes. Chaque compte est strictement privé (règles RLS) :
+  aucun partage entre comptes, et un admin ne voit que la taille des données, jamais leur contenu.
 - **Page Admin** : `#/admin` (lien dans Paramètres pour un compte admin). Vue d'ensemble, comptes (taille des données
   seulement, jamais leur contenu), ajout d'un compte, rendre admin, déconnecter, bloquer, supprimer, journal des admins.
   Le propriétaire (admin « permanent ») ne peut pas être modifié ; seul lui gère les admins.

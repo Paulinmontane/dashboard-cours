@@ -319,8 +319,8 @@ export function createSupabaseBackend(config: CloudConfig, options: Options = {}
       try {
         const { error } = await client.auth.signInWithOtp({
           email: email.trim(),
-          // Accounts are created by invitation only (conception §5.6).
-          options: { shouldCreateUser: false, emailRedirectTo: redirectTo() },
+          // Open sign-ups: an unknown address gets its own new, empty and private account (rules of scripts 001-003).
+          options: { shouldCreateUser: true, emailRedirectTo: redirectTo() },
         });
         return error ? { ok: false, error: classifyError(error) } : { ok: true, value: undefined };
       } catch (error) {
