@@ -3,13 +3,19 @@ import {
   type BusySlot,
   type CalendarEvent,
   type Chapter,
+  type Copy,
   type Deadline,
   type Fiche,
+  type GradeEntry,
   type Holiday,
   type JournalEntry,
   type ManualBlock,
   type RevisionTask,
+  type ScreenTimeLog,
   type Settings,
+  type SleepLog,
+  type StudySession,
+  type StudentProfile,
   type SlotException,
   type Subject,
   type TeacherProfile,
@@ -35,6 +41,18 @@ export type AppData = {
   holidays: Holiday[];
   events: CalendarEvent[];
   journal: JournalEntry[];
+  /** Time really spent revising (P2-M18). */
+  studySessions: StudySession[];
+  /** The student's own profile per subject (P2-M23). */
+  studentProfiles: StudentProfile[];
+  /** Scanned papers: graded copies, practice exams, reference copies (P2-M23). Files are online, only referenced here. */
+  copies: Copy[];
+  /** « Cycle et suivi » (P2-M10): grades entered by hand (graded copies count too, without a copy here). */
+  grades: GradeEntry[];
+  /** « Cycle et suivi » (P2-M10): one night per wake-up day. */
+  sleepLogs: SleepLog[];
+  /** « Cycle et suivi » (P2-M10): screen time, one entry per day. */
+  screenTimeLogs: ScreenTimeLog[];
   settings: Settings;
 };
 
@@ -51,7 +69,16 @@ export const COLLECTION_KEYS = [
   'holidays',
   'events',
   'journal',
+  'studySessions',
+  'studentProfiles',
+  'copies',
+  'grades',
+  'sleepLogs',
+  'screenTimeLogs',
 ] as const;
+
+/** Collections of the private « Cycle et suivi » module (P2-M10): never read nor written by the Claude connector. */
+export const TRACKING_KEYS = ['grades', 'sleepLogs', 'screenTimeLogs'] as const satisfies readonly (typeof COLLECTION_KEYS)[number][];
 
 export type CollectionKey = (typeof COLLECTION_KEYS)[number];
 
@@ -69,6 +96,12 @@ export function createEmptyData(): AppData {
     holidays: [],
     events: [],
     journal: [],
+    studySessions: [],
+    studentProfiles: [],
+    copies: [],
+    grades: [],
+    sleepLogs: [],
+    screenTimeLogs: [],
     settings: { ...DEFAULT_SETTINGS },
   };
 }

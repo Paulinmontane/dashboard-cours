@@ -3,17 +3,24 @@ import type {
   BusySlot,
   CalendarEvent,
   Chapter,
+  Copy,
   Deadline,
   Fiche,
+  GradeEntry,
   Holiday,
   JournalEntry,
   ManualBlock,
   RevisionTask,
+  ScreenTimeLog,
   Settings,
+  SleepLog,
   SlotException,
+  StudySession,
+  StudentProfile,
   Subject,
   TeacherProfile,
 } from '../lib/schemas';
+import { withReview } from '../features/revisions/revisions';
 import type { AppData } from './data';
 
 type WithId = { id: string };
@@ -30,7 +37,11 @@ export function upsertSubject(data: AppData, subject: Subject): AppData {
   return { ...data, subjects: upsertById(data.subjects, subject) };
 }
 
-/** Deletes a subject and everything that belongs to it (chapters, fiches, teacher, deadlines, revision tasks). */
+/**
+ * Deletes a subject and everything that belongs to it (chapters, fiches, teacher, deadlines, revision tasks,
+ * the student's profile and copies: their online files become orphans, removed by the file cleanup, P2-M23;
+ * the grades entered in « Cycle et suivi », P2-M10).
+ */
 export function deleteSubject(data: AppData, subjectId: string): AppData {
   const ficheIds = new Set(data.fiches.filter((f) => f.subjectId === subjectId).map((f) => f.id));
   const chapterIds = new Set(data.chapters.filter((c) => c.subjectId === subjectId).map((c) => c.id));
@@ -48,6 +59,10 @@ export function deleteSubject(data: AppData, subjectId: string): AppData {
         !(t.ficheId !== undefined && ficheIds.has(t.ficheId)) &&
         !(t.chapterId !== undefined && chapterIds.has(t.chapterId)),
     ),
+    studySessions: data.studySessions.filter((s) => s.subjectId !== subjectId),
+    studentProfiles: data.studentProfiles.filter((p) => p.subjectId !== subjectId),
+    copies: data.copies.filter((c) => c.subjectId !== subjectId),
+    grades: data.grades.filter((g) => g.subjectId !== subjectId),
     busySlots: data.busySlots.map((slot) =>
       slot.subjectId === subjectId ? { ...slot, subjectId: undefined } : slot,
     ),
@@ -90,6 +105,8 @@ export function deleteFiche(data: AppData, ficheId: string): AppData {
       d.ficheIds.includes(ficheId) ? { ...d, ficheIds: d.ficheIds.filter((id) => id !== ficheId) } : d,
     ),
     revisionTasks: data.revisionTasks.filter((t) => t.ficheId !== ficheId),
+    // The time spent stays (it was really spent): only the link to the fiche goes.
+    studySessions: data.studySessions.map((s) => (s.ficheId === ficheId ? withoutTarget(s) : s)),
   };
 }
 
@@ -115,6 +132,8 @@ export function deleteChapter(data: AppData, chapterId: string): AppData {
       d.chapterIds?.includes(chapterId) ? { ...d, chapterIds: d.chapterIds.filter((id) => id !== chapterId) } : d,
     ),
     revisionTasks: data.revisionTasks.filter((t) => t.chapterId !== chapterId),
+    studySessions: data.studySessions.map((s) => (s.chapterId === chapterId ? withoutTarget(s) : s)),
+    copies: data.copies.map((c) => (c.chapterIds?.includes(chapterId) ? { ...c, chapterIds: c.chapterIds.filter((id) => id !== chapterId) } : c)),
   };
 }
 
@@ -130,12 +149,25 @@ export function upsertDeadline(data: AppData, deadline: Deadline): AppData {
   return { ...data, deadlines: upsertById(data.deadlines, deadline) };
 }
 
+/**
+ * Deletes a deadline and its revision tasks; a copy (P2-M23) or a grade (P2-M10) that came from it stays,
+ * without the link.
+ */
 export function deleteDeadline(data: AppData, deadlineId: string): AppData {
   return {
     ...data,
     deadlines: data.deadlines.filter((d) => d.id !== deadlineId),
     revisionTasks: data.revisionTasks.filter((t) => t.deadlineId !== deadlineId),
+    copies: data.copies.map((c) => (c.deadlineId === deadlineId ? withoutDeadline(c) : c)),
+    grades: data.grades.map((g) => (g.deadlineId === deadlineId ? withoutDeadline(g) : g)),
   };
+}
+
+/** A copy (or a grade) without its deadline link. */
+export function withoutDeadline<T extends Copy | GradeEntry>(copy: T): T {
+  const next = { ...copy };
+  delete next.deadlineId;
+  return next;
 }
 
 export function updateSettings(data: AppData, patch: Partial<Settings>): AppData {
@@ -283,12 +315,113 @@ export function replaceRevisionTasks(data: AppData, tasks: RevisionTask[]): AppD
 export function setTaskDone(data: AppData, taskId: string, done: boolean, today: string): AppData {
   const task = data.revisionTasks.find((t) => t.id === taskId);
   if (!task) return data;
-  const reviewed = <T extends { id: string; lastReviewedAt?: string }>(item: T, id: string | undefined): T =>
-    item.id === id && (!item.lastReviewedAt || item.lastReviewedAt < today) ? { ...item, lastReviewedAt: today } : item;
+  const reviewed = <T extends { id: string; lastReviewedAt?: string; reviewedOn?: string[] }>(item: T, id: string | undefined): T =>
+    item.id === id ? withReview(item, today, true) : item;
   return {
     ...data,
     revisionTasks: data.revisionTasks.map((t) => (t.id === taskId ? { ...t, done } : t)),
     fiches: done && task.ficheId !== undefined ? data.fiches.map((f) => reviewed(f, task.ficheId)) : data.fiches,
     chapters: done && task.chapterId !== undefined ? data.chapters.map((c) => reviewed(c, task.chapterId)) : data.chapters,
   };
+}
+
+/**
+ * Checks (or unchecks) a fiche or a chapter as revised today (P2-M17): one check per day at most, so « révisée N fois »
+ * counts days; unchecking the same day gives back the previous date. Same data when there is nothing to change.
+ */
+export function setReviewed(data: AppData, target: { kind: 'fiche' | 'chapter'; id: string }, reviewed: boolean, today: string): AppData {
+  if (target.kind === 'fiche') {
+    const current = data.fiches.find((f) => f.id === target.id);
+    if (!current) return data;
+    const next = withReview(current, today, reviewed);
+    return next === current ? data : { ...data, fiches: upsertById(data.fiches, next) };
+  }
+  const current = data.chapters.find((c) => c.id === target.id);
+  if (!current) return data;
+  const next = withReview(current, today, reviewed);
+  return next === current ? data : { ...data, chapters: upsertById(data.chapters, next) };
+}
+
+/** A study session without its fiche or chapter (kept on its subject only). */
+export function withoutTarget(session: StudySession): StudySession {
+  const next = { ...session };
+  delete next.ficheId;
+  delete next.chapterId;
+  return next;
+}
+
+/** Adds or corrects a study session (P2-M18). */
+export function upsertStudySession(data: AppData, session: StudySession): AppData {
+  return { ...data, studySessions: upsertById(data.studySessions, session) };
+}
+
+export function deleteStudySession(data: AppData, sessionId: string): AppData {
+  return { ...data, studySessions: data.studySessions.filter((s) => s.id !== sessionId) };
+}
+
+/** Saves the student's profile of a subject (P2-M23). */
+export function upsertStudentProfile(data: AppData, profile: StudentProfile): AppData {
+  return { ...data, studentProfiles: upsertById(data.studentProfiles, profile) };
+}
+
+export function deleteStudentProfile(data: AppData, profileId: string): AppData {
+  return { ...data, studentProfiles: data.studentProfiles.filter((p) => p.id !== profileId) };
+}
+
+/** Adds or corrects a scanned copy, a practice exam or a reference copy (P2-M23). */
+export function upsertCopy(data: AppData, copy: Copy): AppData {
+  return { ...data, copies: upsertById(data.copies, copy) };
+}
+
+/** Deletes a copy. Its online files are removed afterwards by the file cleanup, once nothing uses them. */
+export function deleteCopy(data: AppData, copyId: string): AppData {
+  return { ...data, copies: data.copies.filter((c) => c.id !== copyId) };
+}
+
+/** Adds or corrects a grade of « Cycle et suivi » (P2-M10). */
+export function upsertGrade(data: AppData, grade: GradeEntry): AppData {
+  return { ...data, grades: upsertById(data.grades, grade) };
+}
+
+export function deleteGrade(data: AppData, gradeId: string): AppData {
+  return { ...data, grades: data.grades.filter((g) => g.id !== gradeId) };
+}
+
+/** Id of the night that ends on a date (P2-M10): one per wake-up day, the same on every device. */
+export function sleepLogId(date: string): string {
+  return `sommeil-${date}`;
+}
+
+/** Id of the screen time of a date (P2-M10): one per day, the same on every device. */
+export function screenTimeId(date: string): string {
+  return `ecran-${date}`;
+}
+
+/**
+ * Saves the entry of a day: the entry already saved for that day is corrected (its id is kept), never doubled.
+ * `previousDate`: the day the entry had before a correction that moved it (that day is emptied).
+ */
+function setDailyEntry<T extends { id: string; date: string }>(items: T[], entry: Omit<T, 'id'>, makeId: (date: string) => string, previousDate?: string): T[] {
+  const existing = items.find((item) => item.date === entry.date) ?? items.find((item) => item.date === previousDate);
+  const others = items.filter((item) => item.date !== entry.date && item.date !== previousDate);
+  const saved = { ...entry, id: existing?.id ?? makeId(entry.date) } as T;
+  return [...others, saved].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Saves the night of a wake-up day (P2-M10): corrected in place, never doubled. */
+export function setSleepLog(data: AppData, log: Omit<SleepLog, 'id'>, previousDate?: string): AppData {
+  return { ...data, sleepLogs: setDailyEntry(data.sleepLogs, log, sleepLogId, previousDate) };
+}
+
+export function deleteSleepLog(data: AppData, date: string): AppData {
+  return { ...data, sleepLogs: data.sleepLogs.filter((l) => l.date !== date) };
+}
+
+/** Saves the screen time of a day (P2-M10): corrected in place, never doubled. */
+export function setScreenTime(data: AppData, log: Omit<ScreenTimeLog, 'id'>, previousDate?: string): AppData {
+  return { ...data, screenTimeLogs: setDailyEntry(data.screenTimeLogs, log, screenTimeId, previousDate) };
+}
+
+export function deleteScreenTime(data: AppData, date: string): AppData {
+  return { ...data, screenTimeLogs: data.screenTimeLogs.filter((l) => l.date !== date) };
 }

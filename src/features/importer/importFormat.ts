@@ -4,18 +4,25 @@ import {
   busySlotSchema,
   calendarEventSchema,
   chapterSchema,
+  copySchema,
   deadlineSchema,
   ficheSchema,
   formatPath,
+  gradeEntrySchema,
   holidaySchema,
   journalEntrySchema,
   manualBlockSchema,
   revisionTaskSchema,
+  screenTimeLogSchema,
   settingsSchema,
   slotExceptionSchema,
+  sleepLogSchema,
+  studentProfileSchema,
+  studySessionSchema,
   subjectSchema,
   teacherProfileSchema,
   type Chapter,
+  type Copy,
   type Fiche,
 } from '../../lib/schemas';
 import { formatShortDate } from '../../lib/dates';
@@ -45,6 +52,13 @@ export const importPayloadSchema = z
     holidays: z.array(holidaySchema).optional(),
     events: z.array(calendarEventSchema).optional(),
     journal: z.array(journalEntrySchema).optional(),
+    studySessions: z.array(studySessionSchema).optional(),
+    studentProfiles: z.array(studentProfileSchema).optional(),
+    copies: z.array(copySchema).optional(),
+    // « Cycle et suivi » (P2-M10): kept by backups; the Claude connector refuses to write them.
+    grades: z.array(gradeEntrySchema).optional(),
+    sleepLogs: z.array(sleepLogSchema).optional(),
+    screenTimeLogs: z.array(screenTimeLogSchema).optional(),
     settings: settingsSchema.optional(),
   })
   .superRefine((payload, ctx) => {
@@ -55,6 +69,22 @@ export const importPayloadSchema = z
           ctx.addIssue({ code: 'custom', path: [key, index, 'id'], message: `Identifiant en double : « ${item.id} »` });
         }
         seen.add(item.id);
+      });
+    }
+    // One student profile per subject (P2-M23).
+    const profiled = new Set<string>();
+    (payload.studentProfiles ?? []).forEach((profile, index) => {
+      if (profiled.has(profile.subjectId)) {
+        ctx.addIssue({ code: 'custom', path: ['studentProfiles', index, 'subjectId'], message: `Un seul profil par matière : « ${profile.subjectId} » en a déjà un` });
+      }
+      profiled.add(profile.subjectId);
+    });
+    // One night and one screen time per day (P2-M10).
+    for (const key of ['sleepLogs', 'screenTimeLogs'] as const) {
+      const days = new Set<string>();
+      (payload[key] ?? []).forEach((entry, index) => {
+        if (days.has(entry.date)) ctx.addIssue({ code: 'custom', path: [key, index, 'date'], message: `Un seul relevé par jour : le ${entry.date} en a déjà un` });
+        days.add(entry.date);
       });
     }
   });
@@ -152,6 +182,12 @@ const ITEM_LABELS: Record<CollectionKey, string> = {
   holidays: 'Vacances',
   events: 'Événement',
   journal: 'Note du journal',
+  studySessions: 'Session de révision',
+  studentProfiles: 'Mon profil',
+  copies: 'Copie',
+  grades: 'Note',
+  sleepLogs: 'Nuit',
+  screenTimeLogs: 'Temps d’écran',
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -171,6 +207,7 @@ const FIELD_LABELS: Record<string, string> = {
   tags: 'mots-clés',
   status: 'statut',
   lastReviewedAt: 'dernière révision',
+  reviewedOn: 'jours de révision',
   type: 'type',
   date: 'date',
   startTime: 'heure de début',
@@ -185,6 +222,8 @@ const FIELD_LABELS: Record<string, string> = {
   start: 'début',
   end: 'fin',
   kind: 'type',
+  level: 'niveau',
+  note: 'note',
   label: 'libellé',
   deadlineId: 'échéance (deadlineId)',
   ficheId: 'fiche (ficheId)',
@@ -198,6 +237,23 @@ const FIELD_LABELS: Record<string, string> = {
   sessionMaxMin: 'séance maximale',
   baseMinutesPerFiche: 'temps de base par fiche',
   lastExportAt: 'dernier export',
+  strengths: 'points forts',
+  weaknesses: 'points faibles',
+  notesMd: 'notes',
+  grade: 'note',
+  value: 'note obtenue',
+  outOf: 'barème',
+  analysisMd: 'analyse',
+  files: 'fichiers',
+  path: 'chemin',
+  size: 'taille',
+  thumb: 'miniature',
+  anonymized: 'anonymisée',
+  bedtime: 'heure de coucher',
+  wakeTime: 'heure de lever',
+  quality: 'qualité',
+  minutes: 'minutes',
+  topApp: 'application la plus utilisée',
 };
 
 function isCollectionKey(value: unknown): value is CollectionKey {
@@ -286,9 +342,29 @@ export type ApplyOptions = {
 };
 
 function withProgressOf<T extends Fiche | Chapter>(incoming: T, existing: T): T {
-  const { lastReviewedAt: _ignored, ...rest } = incoming;
+  const { lastReviewedAt: _ignored, reviewedOn: _days, ...rest } = incoming;
   void _ignored;
-  return { ...rest, status: existing.status, ...(existing.lastReviewedAt ? { lastReviewedAt: existing.lastReviewedAt } : {}) } as T;
+  void _days;
+  // The level entered by hand (P2-M19, chapters only) is progress too: the existing one wins, an incoming one only fills a gap.
+  const { level: incomingLevel, ...withoutLevel } = rest as typeof rest & { level?: number };
+  const level = (existing as { level?: number }).level ?? incomingLevel;
+  return {
+    ...withoutLevel,
+    ...(level !== undefined ? { level } : {}),
+    status: existing.status,
+    ...(existing.lastReviewedAt ? { lastReviewedAt: existing.lastReviewedAt } : {}),
+    ...(existing.reviewedOn ? { reviewedOn: existing.reviewedOn } : {}),
+  } as T;
+}
+
+/**
+ * The files of a copy are sent from the app only (P2-M23): an imported copy that does not list them (an
+ * analysis written by Claude) keeps the files and the anonymity confirmation it already has.
+ */
+function withFilesOf(incoming: Copy, existing: Copy): Copy {
+  const files = incoming.files ?? existing.files;
+  const anonymized = incoming.anonymized ?? existing.anonymized;
+  return { ...incoming, ...(files ? { files } : {}), ...(anonymized ? { anonymized } : {}) };
 }
 
 /** Upserts every item of the payload by id. Never deletes anything. */
@@ -297,7 +373,9 @@ export function applyImport(data: AppData, payload: ImportPayload, options: Appl
   for (const subject of payload.subjects ?? []) {
     const existing = next.subjects.find((s) => s.id === subject.id);
     const teacherId = subject.teacherId ?? existing?.teacherId;
-    next.subjects = upsertById(next.subjects, { ...subject, ...(teacherId ? { teacherId } : {}) });
+    // The kind of subject (P2-M19) is chosen in the app: an import that does not mention it keeps it.
+    const kind = subject.kind ?? existing?.kind;
+    next.subjects = upsertById(next.subjects, { ...subject, ...(teacherId ? { teacherId } : {}), ...(kind ? { kind } : {}) });
   }
   for (const teacher of payload.teachers ?? []) next = upsertTeacher(next, teacher);
   for (const chapter of payload.chapters ?? []) {
@@ -317,7 +395,29 @@ export function applyImport(data: AppData, payload: ImportPayload, options: Appl
   for (const holiday of payload.holidays ?? []) next.holidays = upsertById(next.holidays, holiday);
   for (const event of payload.events ?? []) next.events = upsertById(next.events, event);
   for (const entry of payload.journal ?? []) next.journal = upsertById(next.journal, entry);
-  if (payload.settings) next.settings = { ...payload.settings };
+  for (const session of payload.studySessions ?? []) next.studySessions = upsertById(next.studySessions, session);
+  for (const profile of payload.studentProfiles ?? []) {
+    // One profile per subject: an incoming profile replaces the one the subject already has, whatever its id.
+    const existing = next.studentProfiles.find((p) => p.subjectId === profile.subjectId && p.id !== profile.id);
+    next.studentProfiles = upsertById(next.studentProfiles, existing ? { ...profile, id: existing.id } : profile);
+  }
+  for (const copy of payload.copies ?? []) {
+    const existing = next.copies.find((c) => c.id === copy.id);
+    next.copies = upsertById(next.copies, existing ? withFilesOf(copy, existing) : copy);
+  }
+  for (const grade of payload.grades ?? []) next.grades = upsertById(next.grades, grade);
+  // One night and one screen time per day (P2-M10): an incoming entry replaces the one of its day, whatever its id.
+  for (const log of payload.sleepLogs ?? []) {
+    next.sleepLogs = upsertById(next.sleepLogs.filter((l) => l.date !== log.date || l.id === log.id), log);
+  }
+  for (const log of payload.screenTimeLogs ?? []) {
+    next.screenTimeLogs = upsertById(next.screenTimeLogs.filter((l) => l.date !== log.date || l.id === log.id), log);
+  }
+  if (payload.settings) {
+    // Turning the private module on or off (P2-M10) is done in the app: settings that do not mention it keep it.
+    const cycleTracking = payload.settings.cycleTracking ?? next.settings.cycleTracking;
+    next.settings = { ...payload.settings, ...(cycleTracking !== undefined ? { cycleTracking } : {}) };
+  }
   return next;
 }
 
@@ -372,6 +472,33 @@ export function checkReferences(data: AppData): string[] {
     if (e.subjectId && !subjectIds.has(e.subjectId))
       errors.push(`Événement « ${e.title} » : matière « ${e.subjectId} » introuvable`);
   }
+  for (const s of data.studySessions) {
+    if (!subjectIds.has(s.subjectId)) errors.push(`Session « ${s.id} » : matière « ${s.subjectId} » introuvable`);
+    if (s.ficheId !== undefined && !ficheIds.has(s.ficheId)) errors.push(`Session « ${s.id} » : fiche « ${s.ficheId} » introuvable`);
+    if (s.chapterId !== undefined && !chapterIds.has(s.chapterId))
+      errors.push(`Session « ${s.id} » : chapitre « ${s.chapterId} » introuvable`);
+  }
+  const profiled = new Set<string>();
+  for (const p of data.studentProfiles) {
+    if (!subjectIds.has(p.subjectId)) errors.push(`Profil « ${p.id} » : matière « ${p.subjectId} » introuvable`);
+    if (profiled.has(p.subjectId)) errors.push(`Profil « ${p.id} » : la matière « ${p.subjectId} » a déjà un profil`);
+    profiled.add(p.subjectId);
+  }
+  for (const c of data.copies) {
+    if (!subjectIds.has(c.subjectId)) errors.push(`Copie « ${c.title} » : matière « ${c.subjectId} » introuvable`);
+    if (c.deadlineId !== undefined && !deadlineIds.has(c.deadlineId))
+      errors.push(`Copie « ${c.title} » : échéance « ${c.deadlineId} » introuvable`);
+    for (const id of c.chapterIds ?? []) {
+      if (!chapterIds.has(id)) errors.push(`Copie « ${c.title} » : chapitre « ${id} » introuvable`);
+    }
+    if (c.kind === 'reference' && c.files?.length && !c.anonymized)
+      errors.push(`Copie « ${c.title} » : une copie de référence avec des fichiers doit être anonymisée`);
+  }
+  for (const g of data.grades) {
+    if (!subjectIds.has(g.subjectId)) errors.push(`Note « ${g.title ?? g.id} » : matière « ${g.subjectId} » introuvable`);
+    if (g.deadlineId !== undefined && !deadlineIds.has(g.deadlineId))
+      errors.push(`Note « ${g.title ?? g.id} » : échéance « ${g.deadlineId} » introuvable`);
+  }
   return errors;
 }
 
@@ -388,6 +515,12 @@ export const COLLECTION_LABELS: Record<CollectionKey, string> = {
   holidays: 'Vacances',
   events: 'Événements',
   journal: 'Journal',
+  studySessions: 'Temps de révision',
+  studentProfiles: 'Mon profil',
+  copies: 'Copies',
+  grades: 'Notes',
+  sleepLogs: 'Sommeil',
+  screenTimeLogs: 'Temps d’écran',
 };
 
 export type ItemChange = 'new' | 'updated' | 'unchanged';
@@ -397,7 +530,7 @@ export type PreviewItem = { id: string; label: string; change: ItemChange };
 export type ImportSummaryLine = { key: CollectionKey; created: number; updated: number; unchanged: number };
 
 /** JSON with sorted keys, to compare objects whatever their key order. */
-function stableStringify(value: unknown): string {
+export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
   if (value && typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
@@ -502,7 +635,10 @@ export function previewImport(
     ...(payload.chapters ?? []).map((c) => [`chapter:${c.id}`, c] as const),
   ].filter(([key, item]) => {
     const existing = existingProgress.get(key);
-    return existing && (existing.status !== item.status || existing.lastReviewedAt !== item.lastReviewedAt);
+    return existing &&
+      (existing.status !== item.status ||
+        existing.lastReviewedAt !== item.lastReviewedAt ||
+        stableStringify(existing.reviewedOn ?? null) !== stableStringify(item.reviewedOn ?? null));
   }).length;
 
   const settingsReplaced =
@@ -537,6 +673,12 @@ export function buildExport(data: AppData, createdAt: string): ImportPayload {
     holidays: data.holidays,
     events: data.events,
     journal: data.journal,
+    studySessions: data.studySessions,
+    studentProfiles: data.studentProfiles,
+    copies: data.copies,
+    grades: data.grades,
+    sleepLogs: data.sleepLogs,
+    screenTimeLogs: data.screenTimeLogs,
     settings: data.settings,
   };
 }

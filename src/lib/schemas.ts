@@ -25,12 +25,25 @@ export const idSchema = z.string().trim().min(1, 'Identifiant vide').max(160, 'I
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Couleur attendue au format #RRGGBB');
 const nameSchema = z.string().trim().min(1, 'Champ obligatoire').max(200, 'Texte trop long');
 
+/** Kind of subject (P2-M19): decides the wording of the mastery levels. Absent until the user chooses it. */
+export const SUBJECT_KINDS = ['scientifique', 'litteraire'] as const;
+export const subjectKindSchema = z.enum(SUBJECT_KINDS);
+
+/** Mastery level of a chapter or of a practice exam (P2-M19): 0 to 4, the wording depends on the subject kind. */
+export const levelSchema = z
+  .number()
+  .int('Le niveau est un nombre entier de 0 à 4')
+  .min(0, 'Le niveau va de 0 à 4')
+  .max(4, 'Le niveau va de 0 à 4');
+
 export const subjectSchema = z.strictObject({
   id: idSchema,
   name: nameSchema,
   color: colorSchema,
   coef: z.number().positive('Le coefficient doit être positif').max(100),
   teacherId: idSchema.optional(),
+  /** Scientific or literary (P2-M19); absent = not chosen yet. */
+  kind: subjectKindSchema.optional(),
 });
 
 export const teacherProfileSchema = z.strictObject({
@@ -59,6 +72,10 @@ export const chapterSchema = z.strictObject({
   contentMd: z.string(),
   status: ficheStatusSchema,
   lastReviewedAt: dateSchema.optional(),
+  /** Days when the chapter was checked as revised (P2-M17): « révisé N fois » is their number. */
+  reviewedOn: z.array(dateSchema).optional(),
+  /** Mastery level 0 to 4 entered by hand (P2-M19). The derived level 1 of a scientific subject is never stored. */
+  level: levelSchema.optional(),
 });
 
 export const ficheSchema = z.strictObject({
@@ -70,11 +87,14 @@ export const ficheSchema = z.strictObject({
   tags: z.array(z.string()),
   status: ficheStatusSchema,
   lastReviewedAt: dateSchema.optional(),
+  /** Days when the fiche was checked as revised (P2-M17): « révisée N fois » is their number. */
+  reviewedOn: z.array(dateSchema).optional(),
   /** Chapter this fiche belongs to (V2.1). */
   chapterId: idSchema.optional(),
 });
 
-export const DEADLINE_TYPES = ['DS', 'composition', 'bac_blanc', 'oral', 'autre'] as const;
+/** `evaluation` (P2-M20): a small test in class (QCM, test out of 10). It is not counted as a DS (`EXAM_TYPES`). */
+export const DEADLINE_TYPES = ['DS', 'composition', 'bac_blanc', 'evaluation', 'oral', 'autre'] as const;
 export const deadlineTypeSchema = z.enum(DEADLINE_TYPES);
 export const weightSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
@@ -158,6 +178,11 @@ export const settingsSchema = z
       .optional(),
     /** Missed sessions (past and not done) of upcoming deadlines are planned again. */
     replanMissed: z.boolean().optional(),
+    /**
+     * The « Cycle et suivi » module (grades, sleep, screen time, P2-M10) is shown. Absent or false: hidden
+     * everywhere. Stored with the account's document, so it follows the account, not the device.
+     */
+    cycleTracking: z.boolean().optional(),
   })
   .refine((s) => s.dayStart < s.dayEnd, { message: 'La fin de journée doit être après le début', path: ['dayEnd'] })
   .refine((s) => !s.dayStartWeekend || s.dayStartWeekend < s.dayEnd, {
@@ -257,7 +282,189 @@ export const journalEntrySchema = z.strictObject({
   text: z.string().max(20000, 'Texte trop long'),
 });
 
+export const STUDY_TYPES = ['cours', 'exercices', 'fiche', 'entrainement'] as const;
+export const studyTypeSchema = z.enum(STUDY_TYPES);
+
+/**
+ * Time really spent revising (P2-M18), measured by the timer or entered by hand. `start` is stored (local
+ * start time, kept for the record and the merge) but never shown: only durations are displayed.
+ */
+export const studySessionSchema = z
+  .strictObject({
+    id: idSchema,
+    /** Local day of the start (`YYYY-MM-DD`): a session crossing midnight belongs to the day it started. */
+    date: dateSchema,
+    start: timeSchema,
+    durationMin: z.number().int('Nombre entier attendu').min(1, 'Au moins 1 minute').max(24 * 60, '24 heures au plus'),
+    subjectId: idSchema,
+    /** What was revised, optional: a fiche or a chapter, never both. */
+    ficheId: idSchema.optional(),
+    chapterId: idSchema.optional(),
+    type: studyTypeSchema,
+    /** Level 0 to 4 of a practice exam (P2-M19), only for the type `entrainement`. */
+    level: levelSchema.optional(),
+    /** Free note about a practice exam (form, content), only for the type `entrainement`. */
+    note: z.string().max(2000, 'Note trop longue (2 000 caractères au plus)').optional(),
+  })
+  .refine((s) => s.ficheId === undefined || s.chapterId === undefined, {
+    message: 'Une session vise une fiche (ficheId) ou un chapitre (chapterId), pas les deux',
+    path: ['chapterId'],
+  })
+  .refine((s) => s.type === 'entrainement' || (s.level === undefined && s.note === undefined), {
+    message: 'Un niveau et une note ne se donnent qu’à un entraînement (type « entrainement »)',
+    path: ['type'],
+  });
+
+/**
+ * The student's own profile in a subject (P2-M23), next to the teacher's: one per subject, with the id
+ * `profil-<subjectId>` ({@link studentProfileId}) so that two devices creating it never make two.
+ */
+export const studentProfileSchema = z.strictObject({
+  id: idSchema,
+  subjectId: idSchema,
+  strengths: z.array(z.string().max(500, 'Texte trop long')).max(50, '50 points au plus'),
+  weaknesses: z.array(z.string().max(500, 'Texte trop long')).max(50, '50 points au plus'),
+  /** Free notes, in Markdown. */
+  notesMd: z.string().max(20000, 'Texte trop long'),
+  updatedAt: dateSchema,
+});
+
+/** Id of the student profile of a subject (deterministic: one per subject, merged by id). */
+export function studentProfileId(subjectId: string): string {
+  return `profil-${subjectId}`.slice(0, 160);
+}
+
+/**
+ * Kind of scanned paper (P2-M23): a graded test of the student (`copie`), a practice exam done and corrected
+ * (`entrainement`), or a reference copy of a very good student (`reference`, shown in the teacher's profile, anonymized).
+ */
+export const COPY_KINDS = ['copie', 'entrainement', 'reference'] as const;
+export const copyKindSchema = z.enum(COPY_KINDS);
+
+/** Files accepted on the server (photos are turned into JPEG in the browser before they are sent). */
+export const FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
+export const fileTypeSchema = z.enum(FILE_TYPES);
+/** Largest file accepted, same value as the bucket of docs/supabase/002-copies-storage.sql. */
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILES_PER_COPY = 20;
+
+/** Safe segment of a file path: letters, digits, dot, dash, underscore; never « . » or « .. ». */
+const PATH_SEGMENT = '[A-Za-z0-9_-][A-Za-z0-9._-]{0,119}';
+
+/**
+ * Reference to a file stored online (P2-M23): never its content. `path` is `<folder>/<file>` inside the
+ * account's own folder of the bucket (the account id is added when the file is read, never stored).
+ */
+export const fileRefSchema = z.strictObject({
+  path: z.string().regex(new RegExp(`^${PATH_SEGMENT}/${PATH_SEGMENT}$`), 'Chemin de fichier invalide'),
+  /** Name of the file when it was chosen (shown only). */
+  name: z.string().trim().min(1, 'Champ obligatoire').max(200, 'Texte trop long'),
+  type: fileTypeSchema,
+  /** Size in bytes, as sent. */
+  size: z.number().int('Nombre entier attendu').min(1).max(MAX_FILE_BYTES, 'Fichier trop gros (10 Mo au plus)'),
+  /** A small preview exists next to the file (`<path without extension>.thumb.jpg`). */
+  thumb: z.literal(true).optional(),
+});
+
+/** A grade on a scale, e.g. 14.5 out of 20 (P2-M23): recorded only, averages come with P2-M10. */
+export const gradeSchema = z
+  .strictObject({
+    value: z.number().min(0, 'La note ne peut pas être négative').max(1000),
+    outOf: z.number().positive('Le barème doit être positif').max(1000),
+  })
+  .refine((g) => g.value <= g.outOf, { message: 'La note dépasse le barème', path: ['value'] });
+
+export const copySchema = z
+  .strictObject({
+    id: idSchema,
+    subjectId: idSchema,
+    kind: copyKindSchema,
+    title: nameSchema,
+    /** Day of the test (or of the practice exam). */
+    date: dateSchema,
+    grade: gradeSchema.optional(),
+    /** Coefficient of the grade (absent = 1), for the averages of P2-M10. */
+    coef: z.number().positive('Le coefficient doit être positif').max(100).optional(),
+    /** The deadline (DS, evaluation…) this copy comes from. */
+    deadlineId: idSchema.optional(),
+    chapterIds: z.array(idSchema).optional(),
+    /** Analysis in Markdown (for a reference copy: what it does well, what to take from it). */
+    analysisMd: z.string().max(20000, 'Texte trop long'),
+    files: z.array(fileRefSchema).max(MAX_FILES_PER_COPY, `${MAX_FILES_PER_COPY} fichiers au plus`).optional(),
+    /** A reference copy: the student confirmed the name was hidden before sending its files. */
+    anonymized: z.literal(true).optional(),
+  })
+  .refine((c) => new Set((c.files ?? []).map((f) => f.path)).size === (c.files ?? []).length, {
+    message: 'Le même fichier apparaît deux fois',
+    path: ['files'],
+  })
+  .refine((c) => c.kind !== 'reference' || !c.files?.length || c.anonymized === true, {
+    message: 'Une copie de référence avec des fichiers doit être anonymisée (anonymized: true)',
+    path: ['anonymized'],
+  });
+
+/**
+ * A grade entered in the « Cycle et suivi » module (P2-M10). Graded copies (P2-M23) count too, without being
+ * entered again: a grade lives in one place only (`gradeItems` in src/features/tracking/tracking.ts).
+ */
+export const gradeEntrySchema = z.strictObject({
+  id: idSchema,
+  subjectId: idSchema,
+  /** Day of the test. */
+  date: dateSchema,
+  title: z.string().trim().max(200, 'Texte trop long').optional(),
+  grade: gradeSchema,
+  /** Coefficient of the grade (absent = 1). */
+  coef: z.number().positive('Le coefficient doit être positif').max(100).optional(),
+  /** The past deadline (DS, composition, evaluation…) this grade comes from. */
+  deadlineId: idSchema.optional(),
+});
+
+/** Longest night accepted (a longer one is almost always a mistyped time). */
+export const MAX_SLEEP_MIN = 16 * 60;
+
+/** Minutes between going to bed and getting up; a night that crosses midnight is handled (23:30 → 07:00 = 450). */
+export function sleepMinutes(bedtime: string, wakeTime: string): number {
+  const toMin = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  return (toMin(wakeTime) - toMin(bedtime) + 24 * 60) % (24 * 60);
+}
+
+export const SLEEP_QUALITIES = [1, 2, 3, 4, 5] as const;
+
+/**
+ * One night of sleep (P2-M10), entered by hand. `date` is the day of the wake-up (the night of the 1st to the
+ * 2nd is dated the 2nd) and the id is fixed per day (`sommeil-<date>`): a night is corrected, never doubled.
+ */
+export const sleepLogSchema = z
+  .strictObject({
+    id: idSchema,
+    date: dateSchema,
+    bedtime: timeSchema,
+    wakeTime: timeSchema,
+    /** 1 (very bad) to 5 (very good); absent = not rated. */
+    quality: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional(),
+  })
+  .refine((log) => sleepMinutes(log.bedtime, log.wakeTime) > 0, {
+    message: 'Le coucher et le lever ne peuvent pas être à la même heure',
+    path: ['wakeTime'],
+  })
+  .refine((log) => sleepMinutes(log.bedtime, log.wakeTime) <= MAX_SLEEP_MIN, {
+    message: 'Nuit de plus de 16 heures : vérifie les heures de coucher et de lever',
+    path: ['wakeTime'],
+  });
+
+/** Screen time of one day (P2-M10), read in the phone's settings and entered by hand; id fixed per day (`ecran-<date>`). */
+export const screenTimeLogSchema = z.strictObject({
+  id: idSchema,
+  date: dateSchema,
+  minutes: z.number().int('Nombre entier de minutes attendu').min(0, 'Pas de durée négative').max(24 * 60, '24 heures au plus'),
+  /** Most used app that day, optional. */
+  topApp: z.string().trim().max(60, 'Nom trop long (60 caractères au plus)').optional(),
+});
+
 export type Subject = z.infer<typeof subjectSchema>;
+export type SubjectKind = z.infer<typeof subjectKindSchema>;
+export type Level = z.infer<typeof levelSchema>;
 export type TeacherProfile = z.infer<typeof teacherProfileSchema>;
 export type FicheStatus = z.infer<typeof ficheStatusSchema>;
 export type Fiche = z.infer<typeof ficheSchema>;
@@ -276,6 +483,18 @@ export type EventCategory = z.infer<typeof eventCategorySchema>;
 export type Recurrence = z.infer<typeof recurrenceSchema>;
 export type CalendarEvent = z.infer<typeof calendarEventSchema>;
 export type JournalEntry = z.infer<typeof journalEntrySchema>;
+export type StudyType = z.infer<typeof studyTypeSchema>;
+export type StudySession = z.infer<typeof studySessionSchema>;
+export type StudentProfile = z.infer<typeof studentProfileSchema>;
+export type CopyKind = z.infer<typeof copyKindSchema>;
+export type FileType = z.infer<typeof fileTypeSchema>;
+export type FileRef = z.infer<typeof fileRefSchema>;
+export type Grade = z.infer<typeof gradeSchema>;
+export type Copy = z.infer<typeof copySchema>;
+export type GradeEntry = z.infer<typeof gradeEntrySchema>;
+export type SleepQuality = (typeof SLEEP_QUALITIES)[number];
+export type SleepLog = z.infer<typeof sleepLogSchema>;
+export type ScreenTimeLog = z.infer<typeof screenTimeLogSchema>;
 
 export const DEFAULT_SETTINGS: Settings = {
   dayStart: '07:30',

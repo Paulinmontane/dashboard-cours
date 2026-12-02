@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../lib/schemas';
-import { makeData, makeDeadline, makeFiche, makeSubject, makeTeacher } from '../../test/fixtures';
+import { makeChapter, makeCopy, makeData, makeDeadline, makeFiche, makeSession, makeStudentProfile, makeSubject, makeTeacher } from '../../test/fixtures';
 import {
   hasBrokenFormula,
   applyImport,
@@ -166,6 +166,220 @@ describe('applyImport', () => {
     expect(applyImport(existing, update, { keepProgress: true }).fiches[0]).toEqual(
       makeFiche({ contentMd: '# Nouveau contenu', status: 'maitrise', lastReviewedAt: '2026-11-15' }),
     );
+  });
+});
+
+describe('days of review (P2-M17)', () => {
+  const reviewed = makeFiche({ status: 'maitrise', lastReviewedAt: '2026-11-30', reviewedOn: ['2026-11-20', '2026-11-30'] });
+
+  it('survives an export followed by an import (a backup keeps the checks)', () => {
+    const data = makeData({ subjects: [makeSubject()], fiches: [reviewed] });
+    const parsed = parseImport(JSON.stringify(buildExport(data, '2026-11-30T20:00:00.000Z')));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    expect(applyImport(makeData(), parsed.payload).fiches[0]).toEqual(reviewed);
+  });
+
+  it('keeps the existing days when a fiche is sent again with the progress kept', () => {
+    const existing = makeData({ subjects: [makeSubject()], fiches: [reviewed] });
+    const update: ImportPayload = { format: 'dashboard-import', version: 1, fiches: [makeFiche({ contentMd: '# Mis à jour' })] };
+    expect(applyImport(existing, update, { keepProgress: true }).fiches[0]).toEqual({ ...reviewed, contentMd: '# Mis à jour', status: 'maitrise' });
+    expect(applyImport(existing, update).fiches[0]).not.toHaveProperty('reviewedOn');
+  });
+
+  it('accepts an old export without the field', () => {
+    const parsed = parseImport(JSON.stringify({ format: 'dashboard-import', version: 1, subjects: [makeSubject()], fiches: [makeFiche({ lastReviewedAt: '2026-11-15' })] }));
+    expect(parsed.ok).toBe(true);
+  });
+
+  it('still accepts an old export with sessions and passes, and keeps them untouched (P2-M17)', () => {
+    const session = { id: 's1', deadlineId: 'ds-1', ficheId: 'fiche-1', date: '2026-11-20', start: '18:00', end: '18:45', pass: 2 as const, done: true, pinned: true };
+    const old = { format: 'dashboard-import', version: 1, subjects: [makeSubject()], fiches: [makeFiche()], deadlines: [makeDeadline()], revisionTasks: [session] };
+    const parsed = parseImport(JSON.stringify(old));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const restored = applyImport(makeData(), parsed.payload);
+    expect(restored.revisionTasks).toEqual([session]);
+    expect(restored.fiches).toEqual([makeFiche()]);
+    expect(buildExport(restored, '2026-11-30T20:00:00.000Z').revisionTasks).toEqual([session]);
+  });
+
+  it('refuses a malformed day with a readable message', () => {
+    const parsed = parseImport(JSON.stringify({ format: 'dashboard-import', version: 1, subjects: [makeSubject()], fiches: [{ ...makeFiche(), reviewedOn: ['hier'] }] }));
+    expect(parsed.ok).toBe(false);
+  });
+});
+
+describe('study sessions (P2-M18)', () => {
+  const sessions = [makeSession({ ficheId: 'fiche-1' }), makeSession({ id: 's2', chapterId: 'ch-1', type: 'exercices', durationMin: 95 })];
+  const data = makeData({ subjects: [makeSubject()], fiches: [makeFiche()], chapters: [makeChapter()], studySessions: sessions });
+
+  it('survive an export followed by an import', () => {
+    const parsed = parseImport(JSON.stringify(buildExport(data, '2026-11-30T20:00:00.000Z')));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    expect(applyImport(makeData(), parsed.payload).studySessions).toEqual(sessions);
+  });
+
+  it('accepts an old export without the list (version 9 and before)', () => {
+    const parsed = parseImport(JSON.stringify({ format: 'dashboard-import', version: 1, subjects: [makeSubject()] }));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    expect(applyImport(makeData(), parsed.payload).studySessions).toEqual([]);
+  });
+
+  it('refuses a session aimed at a fiche and a chapter at once, or without a duration', () => {
+    const both = { ...makeSession(), ficheId: 'fiche-1', chapterId: 'ch-1' };
+    expect(parseImport(JSON.stringify({ format: 'dashboard-import', version: 1, studySessions: [both] })).ok).toBe(false);
+    const zero = { ...makeSession(), durationMin: 0 };
+    expect(parseImport(JSON.stringify({ format: 'dashboard-import', version: 1, studySessions: [zero] })).ok).toBe(false);
+  });
+
+  it('flags a session whose subject, fiche or chapter is unknown', () => {
+    const broken = makeData({ studySessions: [makeSession({ ficheId: 'x' }), makeSession({ id: 's2', chapterId: 'y' })] });
+    expect(checkReferences(broken)).toEqual([
+      'Session « session-1 » : matière « histoire » introuvable',
+      'Session « session-1 » : fiche « x » introuvable',
+      'Session « s2 » : matière « histoire » introuvable',
+      'Session « s2 » : chapitre « y » introuvable',
+    ]);
+  });
+});
+
+describe('student profile and copies (P2-M23)', () => {
+  const photo = { path: 'c-1/p1.jpg', name: 'IMG_0001.jpg', type: 'image/jpeg' as const, size: 480_000, thumb: true as const };
+  const data = makeData({
+    subjects: [makeSubject()],
+    deadlines: [makeDeadline()],
+    chapters: [makeChapter()],
+    studentProfiles: [makeStudentProfile()],
+    copies: [
+      makeCopy({ grade: { value: 14.5, outOf: 20 }, coef: 2, deadlineId: 'ds-1', chapterIds: ['ch-1'], files: [photo] }),
+      makeCopy({ id: 'ref-1', kind: 'reference', title: 'Copie à 19', files: [{ ...photo, path: 'r-1/p1.jpg' }], anonymized: true }),
+    ],
+  });
+  const block = (content: object) => JSON.stringify({ format: 'dashboard-import', version: 1, ...content });
+
+  it('survive an export followed by an import', () => {
+    const parsed = parseImport(JSON.stringify(buildExport(data, '2026-12-01T20:00:00.000Z')));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const restored = applyImport(makeData(), parsed.payload);
+    expect(restored.studentProfiles).toEqual(data.studentProfiles);
+    expect(restored.copies).toEqual(data.copies);
+  });
+
+  it('accepts an old export without these lists (version 12 and before)', () => {
+    const parsed = parseImport(block({ subjects: [makeSubject()] }));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    expect(applyImport(makeData(), parsed.payload)).toMatchObject({ studentProfiles: [], copies: [] });
+  });
+
+  it('keeps the files of a copy when Claude updates its analysis without listing them', () => {
+    const parsed = parseImport(block({ copies: [makeCopy({ id: 'ref-1', kind: 'reference', title: 'Copie à 19', analysisMd: 'Plan en 3 parties' })] }));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const ref = applyImport(data, parsed.payload).copies.find((c) => c.id === 'ref-1');
+    expect(ref).toMatchObject({ analysisMd: 'Plan en 3 parties', files: [{ path: 'r-1/p1.jpg' }], anonymized: true });
+  });
+
+  it('replaces the profile of a subject whatever the id Claude gave it (one profile per subject)', () => {
+    const parsed = parseImport(block({ studentProfiles: [makeStudentProfile({ id: 'autre-id', strengths: ['Plan'] })] }));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const next = applyImport(data, parsed.payload);
+    expect(next.studentProfiles).toEqual([makeStudentProfile({ strengths: ['Plan'] })]);
+    expect(checkReferences(next)).toEqual([]);
+  });
+
+  it('refuses two profiles for one subject, a grade above its scale, a strange file path or a reference not anonymized', () => {
+    const twice = parseImport(block({ studentProfiles: [makeStudentProfile(), makeStudentProfile({ id: 'p2' })] }));
+    expect(twice.ok ? [] : twice.errors).toEqual([
+      'Mon profil n°2 « p2 » › matière (subjectId) : Un seul profil par matière : « histoire » en a déjà un (studentProfiles[1].subjectId)',
+    ]);
+    const above = parseImport(block({ copies: [makeCopy({ grade: { value: 21, outOf: 20 } })] }));
+    expect(above.ok ? [] : above.errors).toEqual(['Copie n°1 « DS n°2 » › note › note obtenue : La note dépasse le barème (copies[0].grade.value)']);
+    for (const path of ['../x/p.jpg', 'c-1/../../p.jpg', 'p.jpg', '/c-1/p.jpg', 'a/b/c.jpg', 'c 1/p.jpg']) {
+      expect(parseImport(block({ copies: [makeCopy({ files: [{ ...photo, path }] })] })).ok, path).toBe(false);
+    }
+    const big = parseImport(block({ copies: [makeCopy({ files: [{ ...photo, size: 11 * 1024 * 1024 }] })] }));
+    expect(big.ok ? [] : big.errors).toEqual(['Copie n°1 « DS n°2 » › fichiers › n°1 › taille : Fichier trop gros (10 Mo au plus) (copies[0].files[0].size)']);
+    const named = parseImport(block({ copies: [makeCopy({ kind: 'reference', files: [photo] })] }));
+    expect(named.ok ? [] : named.errors).toEqual([
+      'Copie n°1 « DS n°2 » › anonymisée : Une copie de référence avec des fichiers doit être anonymisée (anonymized: true) (copies[0].anonymized)',
+    ]);
+  });
+
+  it('flags a copy or a profile whose subject, deadline or chapter is unknown', () => {
+    const broken = makeData({ studentProfiles: [makeStudentProfile()], copies: [makeCopy({ deadlineId: 'x', chapterIds: ['y'] })] });
+    expect(checkReferences(broken)).toEqual([
+      'Profil « profil-histoire » : matière « histoire » introuvable',
+      'Copie « DS n°2 » : matière « histoire » introuvable',
+      'Copie « DS n°2 » : échéance « x » introuvable',
+      'Copie « DS n°2 » : chapitre « y » introuvable',
+    ]);
+  });
+});
+
+describe('mastery levels (P2-M19)', () => {
+  const book = (extra: object) => JSON.stringify({ format: 'dashboard-import', version: 1, subjects: [makeSubject()], ...extra });
+
+  it('survive an export followed by an import (kind, chapter level, practice level and note)', () => {
+    const data = makeData({
+      subjects: [makeSubject({ kind: 'litteraire' })],
+      chapters: [makeChapter({ level: 3 })],
+      studySessions: [makeSession({ type: 'entrainement', level: 2, note: 'Forme moyenne, contenu bien' })],
+    });
+    const parsed = parseImport(JSON.stringify(buildExport(data, '2026-12-01T20:00:00.000Z')));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const restored = applyImport(makeData(), parsed.payload);
+    expect(restored.subjects).toEqual(data.subjects);
+    expect(restored.chapters).toEqual(data.chapters);
+    expect(restored.studySessions).toEqual(data.studySessions);
+  });
+
+  it('accepts an old export without any of the new fields', () => {
+    const parsed = parseImport(book({ chapters: [makeChapter()], studySessions: [makeSession({ type: 'entrainement' })] }));
+    expect(parsed.ok).toBe(true);
+  });
+
+  it('refuses a level outside 0 to 4 with a message in French that names the chapter', () => {
+    const result = parseImport(book({ chapters: [{ ...makeChapter(), level: 7 }] }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors[0]).toContain('Chapitre n°1');
+      expect(result.errors[0]).toContain('niveau');
+      expect(result.errors[0]).toContain('de 0 à 4');
+    }
+    const session = parseImport(book({ studySessions: [{ ...makeSession({ type: 'entrainement' }), level: -1 }] }));
+    expect(session.ok).toBe(false);
+  });
+
+  it('refuses a level on a session that is not a practice exam, and an unknown kind of subject', () => {
+    expect(parseImport(book({ studySessions: [{ ...makeSession({ type: 'cours' }), level: 2 }] })).ok).toBe(false);
+    expect(parseImport(JSON.stringify({ format: 'dashboard-import', version: 1, subjects: [{ ...makeSubject(), kind: 'sportive' }] })).ok).toBe(false);
+  });
+
+  it('keeps the level of an existing chapter when the progress is kept, and lets an incoming level fill a gap', () => {
+    const existing = makeData({ subjects: [makeSubject()], chapters: [makeChapter({ level: 3 }), makeChapter({ id: 'ch-2', number: 2 })] });
+    const update: ImportPayload = {
+      format: 'dashboard-import',
+      version: 1,
+      chapters: [makeChapter({ contentMd: '# Cours', level: 1 }), makeChapter({ id: 'ch-2', number: 2, level: 4 })],
+    };
+    const kept = applyImport(existing, update, { keepProgress: true });
+    expect(kept.chapters[0]).toMatchObject({ contentMd: '# Cours', level: 3 });
+    expect(kept.chapters[1]).toMatchObject({ level: 4 });
+    const replaced = applyImport(existing, update);
+    expect(replaced.chapters[0]).toMatchObject({ level: 1 });
+  });
+
+  it('drops no level when a chapter without one is sent again with the progress kept', () => {
+    const existing = makeData({ subjects: [makeSubject()], chapters: [makeChapter({ level: 2 })] });
+    const update: ImportPayload = { format: 'dashboard-import', version: 1, chapters: [makeChapter({ contentMd: '# Mis à jour' })] };
+    expect(applyImport(existing, update, { keepProgress: true }).chapters[0]).toMatchObject({ level: 2 });
+    expect(applyImport(existing, update).chapters[0]).not.toHaveProperty('level');
+  });
+
+  it('keeps the kind of an existing subject when an import does not mention it', () => {
+    const existing = makeData({ subjects: [makeSubject({ kind: 'litteraire' })] });
+    const sameWithoutKind: ImportPayload = { format: 'dashboard-import', version: 1, subjects: [makeSubject({ name: 'Histoire-Géo' })] };
+    expect(applyImport(existing, sameWithoutKind).subjects[0]).toMatchObject({ name: 'Histoire-Géo', kind: 'litteraire' });
+    const other: ImportPayload = { format: 'dashboard-import', version: 1, subjects: [makeSubject({ kind: 'scientifique' })] };
+    expect(applyImport(existing, other).subjects[0]).toMatchObject({ kind: 'scientifique' });
   });
 });
 

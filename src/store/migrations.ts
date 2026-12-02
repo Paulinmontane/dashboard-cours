@@ -4,7 +4,7 @@ import { COLLECTION_KEYS, createEmptyData, type AppData, type PlanMeta } from '.
  * Bump when the persisted shape changes, and add a step in {@link migrate} with a test.
  * Never remove an old step: data saved by any earlier version must still load (conception §5.5).
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 14;
 
 /** NEVER CHANGE: the user's data lives under this key at the production address. */
 export const STORAGE_KEY = 'dashboard-cours:v1';
@@ -57,7 +57,35 @@ export function migrate(persisted: unknown, fromVersion: number): PersistedState
   // Version 7 -> 8 (V2.1): new `chapters` collection (filled with [] below), optional `Fiche.chapterId` and
   // `Deadline.chapterIds`, and a revision task may target a chapter (`chapterId`) instead of a fiche: every
   // stored task still has its `ficheId`, so nothing to transform.
-  // Future steps go here, e.g. `if (fromVersion < 9) { ... }`.
+  // Version 8 -> 9 (P2-M17): optional `reviewedOn` (days checked as revised) on fiches and chapters. Absent means
+  // "as before": nothing to transform. An item that only has a `lastReviewedAt` counts as « révisée 1 fois » when
+  // read (`reviewDays`), and gets its `reviewedOn` the first time it is checked. `pass`, `revisionTasks` and the
+  // planner preferences stay as they are.
+  // Version 9 -> 10 (P2-M18): new `studySessions` collection (time measured by the timer or entered by hand),
+  // filled with [] below. Nothing else is transformed: older data is left exactly as it was.
+  // Version 10 -> 11 (P2-M19): optional `Subject.kind`, `Chapter.level` and, for a practice exam, `StudySession.level`
+  // and `note`. Absent means « not chosen » / « not rated yet »: nothing to transform, and nothing is invented for
+  // older data (a type guessed from a name or a level made up would be wrong, and would break the frozen backup test).
+  // Version 11 -> 12 (P2-M20): new deadline type `evaluation` (a value added to the enum). Nothing to transform:
+  // older deadlines keep their type (a QCM saved as « autre » stays « autre », changed by hand only). The version
+  // still goes up so that a device running older code pauses the sync (« newer version ») instead of rejecting
+  // a document that contains an evaluation.
+  if (fromVersion < 12) {
+    // Nothing to do: no stored value changes.
+  }
+  // Version 12 -> 13 (P2-M23): new `studentProfiles` and `copies` collections (the student's profile per subject,
+  // scanned copies with their grade and analysis; the files themselves are online and only referenced), filled
+  // with [] below. Nothing else is transformed.
+  if (fromVersion < 13) {
+    // Nothing to do: the new collections start empty.
+  }
+  // Version 13 -> 14 (P2-M10): new `grades`, `sleepLogs` and `screenTimeLogs` collections (the private « Cycle et
+  // suivi » module), filled with [] below, and optional `Settings.cycleTracking` (absent = module hidden). Nothing
+  // else is transformed: grades already recorded in copies stay there and are counted from there.
+  if (fromVersion < 14) {
+    // Nothing to do: the new collections start empty and the module stays hidden.
+  }
+  // Future steps go here, e.g. `if (fromVersion < 15) { ... }`.
   void fromVersion;
 
   for (const key of COLLECTION_KEYS) {

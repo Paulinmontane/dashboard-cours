@@ -18,6 +18,10 @@ describe('docs/examples', () => {
       '04-emploi-du-temps.json',
       '05-agenda-et-vacances.json',
       '06-chapitres.json',
+      '07-temps-de-revision.json',
+      '08-niveaux-de-maitrise.json',
+      '09-evaluation.json',
+      '10-profil-et-copies.json',
       'erreurs-exemple.json',
     ]);
   });
@@ -40,6 +44,18 @@ describe('docs/examples', () => {
       'exemple-maths-2026-11-25-recurrence-methode',
     ]);
     expect(data.chapters.map((c) => c.id)).toEqual(['exemple-maths-ch1-suites-recurrence']);
+    // P2-M20: a small evaluation, with its fiche, is a deadline of its own type.
+    expect(data.deadlines.find((d) => d.type === 'evaluation')).toMatchObject({
+      id: 'exemple-evaluation-histoire-2026-12-09',
+      weight: 1,
+      ficheIds: ['exemple-histoire-2026-11-17-japon'],
+    });
+    // P2-M23: the student's profile and two copies written by Claude, without any file.
+    expect(data.studentProfiles.map((p) => p.subjectId)).toEqual(['exemple-histoire']);
+    expect(data.copies.map((c) => [c.kind, c.grade, c.files])).toEqual([
+      ['copie', { value: 13.5, outOf: 20 }, undefined],
+      ['reference', undefined, undefined],
+    ]);
   });
 
   it('the update example updates a fiche of the evening example', () => {

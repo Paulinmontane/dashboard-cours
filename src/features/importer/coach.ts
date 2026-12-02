@@ -1,76 +1,93 @@
-// « Demander conseil à Claude » (V2.1): a report of the revision activity, added to the context, with a
-// ready-made question. Pure: the text is copied by the user and pasted in the Claude project (no network).
-import { addDays, daysBetween, formatShortDate } from '../../lib/dates';
-import type { Deadline, RevisionTask } from '../../lib/schemas';
+// « Demander conseil à Claude » (V2.1, reworked in P2-M17): a report of the revision activity, added to the context,
+// with a ready-made question. Revising is checking fiches and chapters: the report counts those checks and lists the
+// program of the next DS, with no planned session or time of day. Since P2-M18 it also sums the time measured by the
+// timer (durations only). Pure: the text is copied by the user and pasted in the Claude project (no network).
+import { addDays, daysBetween, startOfWeek } from '../../lib/dates';
+import type { Chapter, Deadline, Fiche } from '../../lib/schemas';
 import { deadlineReadiness } from '../../lib/stats';
-import { formatMinutes, toMinutes } from '../../lib/time';
 import type { AppData } from '../../store/data';
-import { chapterLabel, revisionTarget, scopeChapters, sortChapters } from '../chapters/chapters';
-import { DEADLINE_TYPE_LABELS, splitDeadlines } from '../deadlines/deadlines';
+import { chapterLabel, scopeChapters, sortChapters } from '../chapters/chapters';
+import { DEADLINE_TYPE_LABELS, scopeFiches, splitDeadlines } from '../deadlines/deadlines';
 import { STATUS_LABELS } from '../fiches/fiches';
-import { isMissedTask } from '../planner/planner';
-import { PASS_LABELS } from '../schedule/schedule';
+import { chapterLevelPhrase, kindOfSubject, levelText } from '../mastery/mastery';
+import { countLabel, isReviewedOn, planningExams, reviewCount, reviewDays } from '../revisions/revisions';
+import { formatDuration, minutesBySubject, minutesByType, sessionTargetLabel, STUDY_TYPE_LABELS, totalMinutes } from '../study/study';
 import { buildChatContext } from './chatContext';
 
 /** Days of history in the report. */
 export const HISTORY_DAYS = 14;
-/** Days of the coming plan in the report. */
-export const PLAN_DAYS = 7;
 /** A chapter not reviewed for this many days is reported as stale. */
 export const STALE_DAYS = 14;
+/** Fiches or chapters listed as the most worked on (timed). */
+export const TOP_TARGETS = 5;
+/** Practice exams listed (the most recent ones), and the maximum length of their note. */
+export const PRACTICE_ENTRIES = 5;
+export const PRACTICE_NOTE_CHARS = 300;
 /** Journal entries (bilan du soir) quoted, and their maximum length. */
 export const JOURNAL_ENTRIES = 3;
 export const JOURNAL_CHARS = 500;
 
-const length = (t: RevisionTask) => toMinutes(t.end) - toMinutes(t.start);
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-/** Lines describing what was revised and missed, what is stale and what comes next. */
-export function buildActivityReport(data: AppData, today: string, now?: string): string[] {
+function whenLabel(deadline: Deadline, today: string): string {
+  const days = daysBetween(today, deadline.date);
+  const when = days === 0 ? "aujourd'hui" : days === 1 ? 'demain' : `J-${days}`;
+  return `${when} (${deadline.date})`;
+}
+
+/** Lines describing what was checked, what is on the program of the next DS, what is stale and what comes next. */
+export function buildActivityReport(data: AppData, today: string): string[] {
   const subjectName = new Map(data.subjects.map((s) => [s.id, s.name]));
-  const ficheById = new Map(data.fiches.map((f) => [f.id, f]));
-  const chapterById = new Map(data.chapters.map((c) => [c.id, c]));
-  const deadlineById = new Map(data.deadlines.map((d) => [d.id, d]));
-  const name = (t: RevisionTask) => revisionTarget(t, ficheById, chapterById)?.title ?? 'élément supprimé';
-  const subjectOf = (t: RevisionTask) => {
-    const target = revisionTarget(t, ficheById, chapterById);
-    return target ? (subjectName.get(target.subjectId) ?? target.subjectId) : 'Autre';
-  };
   const lines: string[] = [];
 
-  // 1. History of the last days.
+  // 1. Fiches and chapters checked as revised over the last days.
   const since = addDays(today, -HISTORY_DAYS);
-  const past = data.revisionTasks.filter((t) => t.date >= since && (t.date < today || (t.date === today && (t.done || isMissedTask(t, today, now)))));
-  const done = past.filter((t) => t.done);
-  const missed = past.filter((t) => isMissedTask(t, today, now));
+  const units = [
+    ...data.fiches.map((item) => ({ kind: 'fiche' as const, item, title: item.title })),
+    ...data.chapters.map((item) => ({ kind: 'chapter' as const, item, title: chapterLabel(item) })),
+  ].map((unit) => ({ ...unit, checks: reviewDays(unit.item).filter((day) => day >= since && day <= today).length }));
+  const checked = units.filter((unit) => unit.checks > 0);
+  const totalChecks = checked.reduce((sum, unit) => sum + unit.checks, 0);
   lines.push(`Mes révisions des ${HISTORY_DAYS} derniers jours :`);
-  if (past.length === 0) lines.push('- aucune séance prévue sur cette période');
+  if (checked.length === 0) lines.push('- aucune fiche ni aucun chapitre coché sur cette période');
   else {
-    lines.push(
-      `- ${done.length} séance${done.length > 1 ? 's' : ''} faite${done.length > 1 ? 's' : ''} (${formatMinutes(done.reduce((s, t) => s + length(t), 0))}), ` +
-        `${missed.length} manquée${missed.length > 1 ? 's' : ''}`,
-    );
-    const bySubject = new Map<string, { done: number; missed: number; minutes: number }>();
-    for (const t of past) {
-      const entry = bySubject.get(subjectOf(t)) ?? { done: 0, missed: 0, minutes: 0 };
-      if (t.done) {
-        entry.done++;
-        entry.minutes += length(t);
-      } else if (isMissedTask(t, today, now)) entry.missed++;
-      bySubject.set(subjectOf(t), entry);
+    const countOf = (list: typeof checked) =>
+      `${plural(list.filter((u) => u.kind === 'fiche').length, 'fiche')}, ${plural(list.filter((u) => u.kind === 'chapter').length, 'chapitre')}`;
+    lines.push(`- ${plural(totalChecks, 'coche')} sur ${plural(checked.length, 'élément')} (${countOf(checked)})`);
+    const bySubject = new Map<string, typeof checked>();
+    for (const unit of checked) {
+      const name = subjectName.get(unit.item.subjectId) ?? unit.item.subjectId;
+      bySubject.set(name, [...(bySubject.get(name) ?? []), unit]);
     }
-    for (const [subject, e] of [...bySubject].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
-      lines.push(`- ${subject} : ${e.done} faite${e.done > 1 ? 's' : ''} (${formatMinutes(e.minutes)}), ${e.missed} manquée${e.missed > 1 ? 's' : ''}`);
+    for (const [subject, list] of [...bySubject].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
+      lines.push(`- ${subject} : ${plural(list.reduce((sum, u) => sum + u.checks, 0), 'coche')} (${countOf(list)})`);
     }
   }
+  const checkedToday = units.filter((unit) => isReviewedOn(unit.item, today));
+  if (checkedToday.length > 0) lines.push(`- cochées aujourd’hui : ${checkedToday.map((unit) => unit.title).join(', ')}`);
 
-  // 2. Missed sessions not done, of deadlines still ahead.
-  const upcoming = splitDeadlines(data.deadlines, today).upcoming;
-  const upcomingIds = new Set(upcoming.map((d) => d.id));
-  const toCatchUp = missed.filter((t) => upcomingIds.has(t.deadlineId)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-  if (toCatchUp.length > 0) {
-    lines.push('', 'Séances manquées à rattraper :');
-    for (const t of toCatchUp) {
-      lines.push(`- ${formatShortDate(t.date)} ${t.start} : ${name(t)} (${PASS_LABELS[t.pass]}, pour « ${deadlineById.get(t.deadlineId)?.title ?? '?'} »)`);
+  // 1bis. Time measured by the timer (P2-M18): durations only, never a time of day.
+  lines.push('', ...timedReport(data, today));
+
+  // 1ter. Practice exams (P2-M19): level and note, never a time of day.
+  const practices = practiceReport(data, today);
+  if (practices.length > 0) lines.push('', ...practices);
+
+  // 2. Program of the next two DS.
+  const exams = planningExams(data, today);
+  if (exams.length > 0) {
+    lines.push('', 'Programme des prochains DS :');
+    for (const { deadline, units: program, needsProgram } of exams) {
+      const header = `- ${DEADLINE_TYPE_LABELS[deadline.type]} « ${deadline.title} » (${subjectName.get(deadline.subjectId) ?? deadline.subjectId}), ${whenLabel(deadline, today)} :`;
+      if (needsProgram) lines.push(`${header} programme à préciser`);
+      else {
+        lines.push(header);
+        for (const unit of program) {
+          const last = unit.lastReviewedAt ? `, dernière révision le ${unit.lastReviewedAt}` : '';
+          const level = unit.kind === 'chapter' ? `, ${levelOfUnit(unit.id, data)}` : '';
+          lines.push(`  - ${unit.id} : ${unit.title} (${STATUS_LABELS[unit.status].toLowerCase()}${level}, ${countLabel(unit.count, unit.kind === 'fiche')}${last})`);
+        }
+      }
     }
   }
 
@@ -80,30 +97,20 @@ export function buildActivityReport(data: AppData, today: string, now?: string):
     lines.push('', `Chapitres jamais révisés ou pas depuis ${STALE_DAYS} jours :`);
     for (const c of stale) {
       const when = c.lastReviewedAt ? `dernière révision le ${c.lastReviewedAt}` : 'jamais révisé';
-      lines.push(`- ${c.id} : ${chapterLabel(c)} (${subjectName.get(c.subjectId) ?? c.subjectId}, ${STATUS_LABELS[c.status].toLowerCase()}, ${when})`);
+      lines.push(
+        `- ${c.id} : ${chapterLabel(c)} (${subjectName.get(c.subjectId) ?? c.subjectId}, ${STATUS_LABELS[c.status].toLowerCase()}, ${chapterLevelPhrase(c, data)}, ${when})`,
+      );
     }
   }
 
   // 4. Preparation of the upcoming deadlines.
+  const upcoming = splitDeadlines(data.deadlines, today).upcoming;
   if (upcoming.length > 0) {
     lines.push('', 'Préparation des prochaines échéances :');
     for (const d of upcoming.slice(0, 6)) lines.push(`- ${describePreparation(d, data, today)}`);
   }
 
-  // 5. Plan of the coming days.
-  const until = addDays(today, PLAN_DAYS);
-  const coming = data.revisionTasks
-    .filter((t) => !t.done && t.date >= today && t.date < until && !isMissedTask(t, today, now))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-  lines.push('', `Mon planning des ${PLAN_DAYS} prochains jours :`);
-  if (coming.length === 0) lines.push('- aucune séance prévue');
-  const byDay = new Map<string, RevisionTask[]>();
-  for (const t of coming) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
-  for (const [date, tasks] of byDay) {
-    lines.push(`- ${formatShortDate(date)} : ${tasks.map((t) => `${t.start}–${t.end} ${name(t)}`).join(' ; ')}`);
-  }
-
-  // 6. Last evening reviews.
+  // 5. Last evening reviews.
   const journal = [...data.journal].filter((e) => e.date <= today && e.text.trim()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, JOURNAL_ENTRIES);
   if (journal.length > 0) {
     lines.push('', 'Mes derniers bilans du soir :');
@@ -115,11 +122,64 @@ export function buildActivityReport(data: AppData, today: string, now?: string):
   return lines;
 }
 
-/** « DS 2 (Maths), J-5 (2026-12-14) : programme Ch3, Ch4 ; 1/2 chapitres maîtrisés ; 2/6 séances faites ». */
+function levelOfUnit(chapterId: string, data: AppData): string {
+  const chapter = data.chapters.find((c) => c.id === chapterId);
+  return chapter ? chapterLevelPhrase(chapter, data) : 'niveau non évalué';
+}
+
+/** « Mes derniers entraînements »: the most recent practice exams with their level and note (lines empty when none). */
+export function practiceReport(data: AppData, today: string): string[] {
+  const exams = data.studySessions
+    .filter((s) => s.type === 'entrainement' && s.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start) || a.id.localeCompare(b.id))
+    .slice(0, PRACTICE_ENTRIES);
+  if (exams.length === 0) return [];
+  const lines = ['Mes derniers entraînements (sujets faits) :'];
+  for (const exam of exams) {
+    const subject = data.subjects.find((s) => s.id === exam.subjectId)?.name ?? exam.subjectId;
+    const target = sessionTargetLabel(exam, data);
+    const kind = kindOfSubject(exam.subjectId, data.subjects);
+    const rating = exam.level !== undefined ? levelText(kind, exam.level).replace(/^N/, 'n') : 'pas noté';
+    const note = exam.note?.trim().replace(/\s+/g, ' ');
+    const shortNote = note ? (note.length > PRACTICE_NOTE_CHARS ? `${note.slice(0, PRACTICE_NOTE_CHARS - 1)}…` : note) : undefined;
+    lines.push(`- ${exam.date} : ${subject}${target ? ` (${target})` : ''}, ${formatDuration(exam.durationMin)}, ${rating}${shortNote ? `, note : « ${shortNote} »` : ''}`);
+  }
+  return lines;
+}
+
+/** « Temps chronométré » section of the report: totals per subject, type, week and fiche or chapter. */
+export function timedReport(data: AppData, today: string): string[] {
+  const since = addDays(today, -HISTORY_DAYS);
+  const sessions = data.studySessions.filter((s) => s.date >= since && s.date <= today);
+  const lines = [`Mon temps chronométré des ${HISTORY_DAYS} derniers jours :`];
+  if (sessions.length === 0) return [...lines, '- aucun temps chronométré sur cette période'];
+  const days = new Set(sessions.map((s) => s.date)).size;
+  lines.push(`- ${formatDuration(totalMinutes(sessions))} sur ${plural(days, 'jour')} (${plural(sessions.length, 'session')})`);
+  const subjectName = (id: string) => data.subjects.find((s) => s.id === id)?.name ?? id;
+  lines.push(`- par matière : ${minutesBySubject(sessions, since, today).map((m) => `${subjectName(m.subjectId)} ${formatDuration(m.minutes)}`).join(', ')}`);
+  lines.push(`- par type : ${minutesByType(sessions).map((t) => `${STUDY_TYPE_LABELS[t.type].toLowerCase()} ${formatDuration(t.minutes)}`).join(', ')}`);
+  const monday = startOfWeek(today);
+  const thisWeek = totalMinutes(data.studySessions.filter((s) => s.date >= monday && s.date <= today));
+  const lastWeek = totalMinutes(data.studySessions.filter((s) => s.date >= addDays(monday, -7) && s.date < monday));
+  lines.push(`- cette semaine : ${formatDuration(thisWeek)} (semaine dernière : ${formatDuration(lastWeek)})`);
+  lines.push(`- aujourd’hui : ${formatDuration(totalMinutes(sessions.filter((s) => s.date === today)))}`);
+  const byTarget = new Map<string, { label: string; minutes: number }>();
+  for (const s of sessions) {
+    const id = s.ficheId ?? s.chapterId;
+    const label = sessionTargetLabel(s, data);
+    if (!id || !label) continue;
+    const entry = byTarget.get(id) ?? { label: `${id} : ${label}`, minutes: 0 };
+    entry.minutes += s.durationMin;
+    byTarget.set(id, entry);
+  }
+  const top = [...byTarget.values()].sort((a, b) => b.minutes - a.minutes || a.label.localeCompare(b.label, 'fr')).slice(0, TOP_TARGETS);
+  if (top.length > 0) lines.push(`- fiches et chapitres les plus travaillés : ${top.map((t) => `${t.label} (${formatDuration(t.minutes)})`).join(' ; ')}`);
+  return lines;
+}
+
+/** « DS 2 (Maths), J-5 (2026-12-14) : programme Ch3, Ch4 ; 1/2 chapitres maîtrisés ; 2/2 chapitres révisés au moins une fois ». */
 export function describePreparation(deadline: Deadline, data: AppData, today: string): string {
   const subject = data.subjects.find((s) => s.id === deadline.subjectId)?.name ?? deadline.subjectId;
-  const days = daysBetween(today, deadline.date);
-  const when = days === 0 ? "aujourd'hui" : days === 1 ? 'demain' : `J-${days}`;
   const readiness = deadlineReadiness(deadline, data.fiches, data.chapters);
   const program =
     readiness.unit === 'chapitre'
@@ -127,13 +187,15 @@ export function describePreparation(deadline: Deadline, data: AppData, today: st
       : deadline.ficheIds.length > 0
         ? `${deadline.ficheIds.length} fiche${deadline.ficheIds.length > 1 ? 's' : ''} au programme`
         : 'toutes les fiches de la matière';
-  const tasks = data.revisionTasks.filter((t) => t.deadlineId === deadline.id);
-  const doneTasks = tasks.filter((t) => t.done).length;
+  const items: (Fiche | Chapter)[] = readiness.unit === 'chapitre' ? scopeChapters(deadline, data.chapters) : scopeFiches(deadline, data.fiches);
+  const revised = items.filter((item) => reviewCount(item) > 0).length;
+  const feminine = readiness.unit === 'fiche';
+  const agree = (word: string) => `${word}${feminine ? 'e' : ''}${readiness.total > 1 ? 's' : ''}`;
   return (
-    `${DEADLINE_TYPE_LABELS[deadline.type]} « ${deadline.title} » (${subject}), ${when} (${deadline.date}) : ${program} ; ` +
-    // Agreement on the total: « 1/2 chapitres maîtrisés », « 0/6 séances faites ».
-    `${readiness.mastered}/${readiness.total} ${readiness.unit}${readiness.total > 1 ? 's' : ''} maîtrisé${readiness.unit === 'fiche' ? 'e' : ''}${readiness.total > 1 ? 's' : ''} ; ` +
-    `${doneTasks}/${tasks.length} séance${tasks.length > 1 ? 's' : ''} faite${tasks.length > 1 ? 's' : ''}`
+    `${DEADLINE_TYPE_LABELS[deadline.type]} « ${deadline.title} » (${subject}), ${whenLabel(deadline, today)} : ${program} ; ` +
+    // Agreement on the total: « 1/2 chapitres maîtrisés », « 0/6 fiches révisées au moins une fois ».
+    `${readiness.mastered}/${readiness.total} ${readiness.unit}${readiness.total > 1 ? 's' : ''} ${agree('maîtrisé')} ; ` +
+    `${revised}/${readiness.total} ${readiness.unit}${readiness.total > 1 ? 's' : ''} ${agree('révisé')} au moins une fois`
   );
 }
 
@@ -150,14 +212,14 @@ function question(kind: CoachQuestion, data: AppData, today: string): string {
   switch (kind) {
     case 'ce-soir':
       return [
-        'Avec ce contexte, dis-moi quoi réviser ce soir, dans quel ordre et combien de temps, en tenant compte de mon planning,',
-        'de mes séances manquées et de mes prochaines échéances. Donne-moi 3 questions ou exercices courts pour vérifier.',
+        'Avec ce contexte, dis-moi quelles fiches ou quels chapitres cocher ce soir et dans quel ordre, sans horaires,',
+        'en tenant compte du programme de mes prochains DS et de ce que j’ai déjà révisé. Donne-moi 3 questions ou exercices courts pour vérifier.',
         'Si un statut de chapitre ou de fiche devrait changer, propose-le à la fin dans un bloc json d’import ; sinon, pas de bloc.',
       ].join('\n');
     case 'semaine':
       return [
-        'Fais le bilan de ma semaine de révision : ce qui va, ce qui coince (séances manquées, chapitres jamais revus avant',
-        'une échéance, matières délaissées) et 3 conseils concrets pour la semaine prochaine.',
+        'Fais le bilan de ma semaine de révision : ce qui va, ce qui coince (fiches pas cochées, chapitres jamais revus avant',
+        'une échéance, matières délaissées, temps chronométré mal réparti) et 3 conseils concrets pour la semaine prochaine.',
         'Termine par un bloc json d’import seulement si des changements sont utiles (statuts, programme d’une échéance).',
       ].join('\n');
     case 'prochain-ds':
@@ -165,13 +227,13 @@ function question(kind: CoachQuestion, data: AppData, today: string): string {
         next
           ? `Aide-moi à préparer « ${next.title} » (${next.date}) : priorités selon mes statuts, points du cours à revoir,`
           : 'Je n’ai pas d’échéance à venir : aide-moi à organiser mes révisions des prochaines semaines :',
-        'exercices types corrigés, et un plan jour par jour jusqu’à l’échéance qui respecte mon planning.',
+        'exercices types corrigés, et l’ordre dans lequel cocher mes fiches jusqu’à l’échéance (sans horaires fixes).',
         'Si le programme ou un statut doit changer, donne à la fin un bloc json d’import ; sinon, pas de bloc.',
       ].join('\n');
   }
 }
 
 /** Everything to paste in the Claude project: ids, activity and the question. */
-export function buildCoachRequest(kind: CoachQuestion, data: AppData, today: string, now?: string): string {
-  return [buildChatContext(data, today), '', ...buildActivityReport(data, today, now), '', question(kind, data, today)].join('\n');
+export function buildCoachRequest(kind: CoachQuestion, data: AppData, today: string): string {
+  return [buildChatContext(data, today), '', ...buildActivityReport(data, today), '', question(kind, data, today)].join('\n');
 }

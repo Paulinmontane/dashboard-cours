@@ -62,5 +62,5 @@ Mise en production : branche de travail, pull request, sauvegarde depuis le site
 
 ## Crédits
 
-Projet créé à l'origine par Romain (V1 à V2.1), repris et maintenu par Paulin Montane depuis novembre 2026.
+Projet créé à l'origine par Romain (V1 à V2.7), repris et maintenu par Paulin Montane depuis novembre 2026.
 Les journaux de `docs/` retracent l'historique des versions de Romain.

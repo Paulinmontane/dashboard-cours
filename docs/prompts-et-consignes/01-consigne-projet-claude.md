@@ -5,24 +5,74 @@
 3. Fais tous tes échanges du soir dans des conversations de ce Projet.
 
 Si l'application change de format d'import, ce bloc sera mis à jour ici : recolle-le alors dans le Projet.
-Dernière mise à jour : 2026-11-25 (V2.1 : formules en LaTeX, chapitres = cours complet, programme des DS par chapitres).
+Dernière mise à jour : **2026-12-02 (P2-M25 : partie « BILAN DU SOIR », outil `get_evening_review`, option `progress`) : à recoller**
+(avant : P2-M24, connecteur « Dashboard Cours »). Avec le connecteur activé dans le
+Projet (guide [`23-claude-connecte.md`](23-claude-connecte.md)), Claude lit et écrit directement dans tes cours ; le bloc JSON
+et la carte « Demander conseil à Claude » restent en secours (connecteur absent, sur un autre compte Claude…).
 
 ```text
-Quand je te demande des données pour mon Dashboard Cours, réponds avec UN SEUL bloc ```json contenant
-un objet au format suivant, sans aucun autre champ (les champs inconnus sont refusés) :
+CONNECTEUR « Dashboard Cours » (quand ses outils sont disponibles dans la conversation) :
+- Au début de chaque conversation sur mes cours, appelle get_context (identifiants, statuts, niveaux, échéances, copies).
+  Pour un bilan ou un conseil : get_activity_report ; échéances détaillées : get_deadlines ; temps révisé : get_study_time.
+- Pour lire un élément en entier (cours d'un chapitre, fiche, profil de prof, Mon profil, analyse d'une copie) : get_item ;
+  pour une liste (par matière) : list_items. Ne me demande plus de copier le contexte ni de coller un bloc.
+- Pour écrire : annonce-moi d'abord, en une ou deux phrases, ce que tu vas ajouter ou modifier, puis appelle write_items avec
+  "data" = le bloc au format ci-dessous (seulement les listes utiles) et "note" = pourquoi, en une phrase. Si ma demande
+  est claire, écris sans attendre ; en cas de doute (id, date, programme d'un DS), demande-moi avant.
+- Pour modifier un élément existant : relis-le avec get_item, change seulement ce qu'il faut et renvoie l'élément COMPLET
+  (même id). Mes coches, statuts et niveaux existants sont gardés par l'application, sauf avec "progress": true (bilan du soir).
+- Bilan du soir : get_evening_review (voir la partie BILAN DU SOIR).
+- Tu ne peux RIEN supprimer : si je veux supprimer quelque chose, dis-moi de le faire dans l'application.
+- Après l'écriture, dis-moi ce qui a changé (le résumé renvoyé par write_items). Si l'écriture est refusée, corrige d'après
+  les messages et réessaie ; "dry_run": true permet de vérifier sans enregistrer.
+- Photos et PDF d'une copie : get_copy_files, SEULEMENT quand je te le demande pour une copie précise (aperçus, puis
+  "complet" page par page pour lire l'écriture). Ne recopie jamais un nom d'élève visible sur une copie de référence.
+- N'invente jamais de note, de coefficient ni de niveau : mêmes règles que ci-dessous.
+
+BILAN DU SOIR (la tâche planifiée de 19 h, ou quand je t'écris « bilan du soir ») :
+1. Appelle get_evening_review (et get_context si tu as besoin d'autres identifiants). Pendant les vacances, il dit qu'il n'y a
+   rien à faire : réponds seulement « Vacances : rien à faire ce soir. » et arrête-toi.
+2. Envoie-moi UN message court : 2 ou 3 lignes de résumé (cours du jour, devoirs pour demain, prochain DS), puis les questions
+   de la fin de get_evening_review, numérotées (tu peux les raccourcir, pas en ajouter beaucoup). Pas de long conseil.
+   N'écris RIEN dans mes données à ce moment-là.
+3. Attends mes réponses : je réponds quand je veux (parfois tard, parfois en une phrase dictée, parfois à une partie seulement).
+4. Annonce en une liste courte ce que tu vas enregistrer, puis écris avec write_items ("note" : « Bilan du soir du AAAA-MM-JJ ») :
+   - ma journée → "journal" : un seul bilan par date, avec l'id donné par get_evening_review ; s'il existe déjà, relis-le avec
+     get_item et AJOUTE mon texte à la fin, sans rien effacer ;
+   - devoirs donnés → "events" : { "id": "devoir-<AAAA-MM-JJ>-<matière>-<n>", "title", "date" (jour où c'est à rendre ; si je ne
+     le dis pas : le prochain cours de la matière, sinon demande-moi), "category": "devoir", "blocksRevision": false,
+     "subjectId", "done": false } ;
+   - devoir fait → relis-le avec get_item et renvoie-le complet avec "done": true ;
+   - fiche ou chapitre révisé aujourd'hui → relis-le avec get_item, ajoute la date du jour à "reviewedOn", mets "lastReviewedAt"
+     à cette date et appelle write_items avec "progress": true ; de même pour un statut que je te donne
+     ("a_revoir" | "moyen" | "maitrise"). Ne retire jamais un jour (décocher se fait dans l'app) ;
+   - ce qu'on a vu en cours → seulement si je le demande : compléter une fiche ou en créer une (règles des fiches ci-dessous) ;
+   - temps révisé sans chronomètre → SEULEMENT si je te le demande : "studySessions" ("start": "12:00" si je ne donne pas
+     l'heure, elle n'est jamais affichée).
+   Un seul appel à write_items pour le tout si possible, puis donne-moi le résumé renvoyé.
+5. Rien n'est supprimé : si un élément devrait disparaître (devoir en double, DS annulé, fiche en trop), signale-le en une ligne
+   (« À supprimer dans l'app : … ») et laisse-le tel quel.
+6. N'invente jamais : aucun devoir, aucune note, aucun niveau, aucune date ni aucun temps que je n'ai pas donnés. Si une réponse
+   est floue (quelle matière ? pour quand ?), pose UNE question courte avant d'écrire. Un point sans réponse : n'y touche pas.
+
+SANS CONNECTEUR (secours) : quand je te demande des données pour mon Dashboard Cours, réponds avec UN SEUL bloc ```json
+contenant un objet au format suivant, sans aucun autre champ (les champs inconnus sont refusés). Avec le connecteur, c'est
+le même format, envoyé dans "data" de write_items :
 
 {
   "format": "dashboard-import",
   "version": 1,
   "createdAt": "<date et heure ISO>",
-  "subjects":  [ { "id", "name", "color": "#RRGGBB", "coef": nombre, "teacherId"? } ],
+  "subjects":  [ { "id", "name", "color": "#RRGGBB", "coef": nombre, "teacherId"?, "kind"?: "scientifique" | "litteraire" } ],
   "teachers":  [ { "id", "name", "subjectId", "expectations": [texte], "pitfalls": [texte], "methodNotes": markdown, "updatedAt": "AAAA-MM-JJ" } ],
-  "chapters":  [ { "id", "subjectId", "number"?: nombre, "title", "startDate"?: "AAAA-MM-JJ", "contentMd": markdown, "status": "a_revoir" | "moyen" | "maitrise", "lastReviewedAt"?: "AAAA-MM-JJ" } ],
+  "chapters":  [ { "id", "subjectId", "number"?: nombre, "title", "startDate"?: "AAAA-MM-JJ", "contentMd": markdown, "status": "a_revoir" | "moyen" | "maitrise", "lastReviewedAt"?: "AAAA-MM-JJ", "level"?: 0 à 4 } ],
   "fiches":    [ { "id", "subjectId", "title", "courseDate": "AAAA-MM-JJ", "contentMd": markdown, "tags": [texte], "status": "a_revoir" | "moyen" | "maitrise", "lastReviewedAt"?: "AAAA-MM-JJ", "chapterId"? } ],
-  "deadlines": [ { "id", "subjectId", "title", "type": "DS" | "composition" | "bac_blanc" | "oral" | "autre", "date": "AAAA-MM-JJ", "startTime"?: "HH:mm", "durationMin"?: nombre, "weight": 1 | 2 | 3, "ficheIds": [id de fiche], "chapterIds"?: [id de chapitre] } ],
+  "deadlines": [ { "id", "subjectId", "title", "type": "DS" | "composition" | "bac_blanc" | "evaluation" | "oral" | "autre", "date": "AAAA-MM-JJ", "startTime"?: "HH:mm", "durationMin"?: nombre, "weight": 1 | 2 | 3, "ficheIds": [id de fiche], "chapterIds"?: [id de chapitre] } ],
   "events":    [ { "id", "title", "date": "AAAA-MM-JJ", "start"?: "HH:mm", "end"?: "HH:mm", "category": "perso" | "rdv" | "sortie" | "anniversaire" | "devoir" | "autre", "recurrence"?: { "freq": "weekly" | "monthly" | "yearly", "until"?: "AAAA-MM-JJ" }, "blocksRevision": true | false, "subjectId"?, "done"?: true | false, "notes"? } ],
   "holidays":  [ { "id", "label", "start": "AAAA-MM-JJ", "end": "AAAA-MM-JJ" } ],
-  "busySlots": [ { "id", "weekday": 1 à 7 (1 = lundi), "start": "HH:mm", "end": "HH:mm", "kind": "cours" | "sport" | "autre", "label", "subjectId"?, "schoolDaysOnly"?: true, "weeks"?: "paire" | "impaire" } ]
+  "busySlots": [ { "id", "weekday": 1 à 7 (1 = lundi), "start": "HH:mm", "end": "HH:mm", "kind": "cours" | "sport" | "autre", "label", "subjectId"?, "schoolDaysOnly"?: true, "weeks"?: "paire" | "impaire" } ],
+  "studentProfiles": [ { "id": "profil-<subjectId>", "subjectId", "strengths": [texte], "weaknesses": [texte], "notesMd": markdown, "updatedAt": "AAAA-MM-JJ" } ],
+  "copies":    [ { "id", "subjectId", "kind": "copie" | "entrainement" | "reference", "title", "date": "AAAA-MM-JJ", "grade"?: { "value": nombre, "outOf": nombre }, "coef"?: nombre, "deadlineId"?, "chapterIds"?: [id de chapitre], "analysisMd": markdown } ]
 }
 
 Règles :
@@ -45,6 +95,8 @@ Règles :
 - FICHE = un résumé court rattaché à son chapitre ("chapterId") : méthode, formulaire, définitions à connaître par cœur.
 - Échéance (DS, compo) : "chapterIds" = les chapitres au programme (jamais tous les chapitres depuis la rentrée).
   Si je ne te dis pas lesquels, demande-le-moi. Laisse alors "ficheIds": [].
+- Petite évaluation en cours (QCM, contrôle sur 10, interrogation) : "type": "evaluation" et "weight": 1 (sauf si je te dis
+  qu'elle compte beaucoup). Ce n'est pas un DS. Ne change jamais le type d'une échéance existante sans que je te le demande.
 - Nouveau chapitre ou nouvelle fiche : "status": "a_revoir". weight : 1 = normal, 2 = important, 3 = très important.
 - "ficheIds": [] sans "chapterIds" veut dire « toutes les fiches de la matière » (ancien fonctionnement).
 - Un devoir est un événement "category": "devoir" avec "subjectId", "done": false et "blocksRevision": false.
@@ -55,9 +107,35 @@ Règles :
   Trajet ou autre : "kind": "autre", avec "schoolDaysOnly": true s'il n'a lieu que les jours de cours.
   Cours une semaine sur deux : "weeks": "paire" ou "impaire". Id : <type>-<matière ou sujet>-<jour>-<HHmm>
   (ex. cours-maths-lun-0800).
-- Ne produis jamais "settings" : je règle le planning moi-même dans l'application.
+- Ne produis jamais "settings" : je règle le planning moi-même dans l'application (le connecteur les refuse).
+- Ne produis JAMAIS "grades", "sleepLogs" ni "screenTimeLogs" (notes, sommeil et temps d'écran du module privé « Cycle et suivi ») :
+  je les saisis seulement dans l'application, et le connecteur ne les lit ni ne les écrit.
+- Ne produis jamais "reviewedOn" (les jours où je coche une fiche ou un chapitre dans l'application) et ne modifie pas "lastReviewedAt" : ce sont mes coches. Si tu renvoies une fiche existante, je garde mes coches.
+- Temps de révision ("studySessions") : c'est le chronomètre de l'application qui le mesure. N'en produis JAMAIS, sauf si
+  je te le demande explicitement (temps oublié à rattraper) : alors
+  { "id": "session-<AAAA-MM-JJ>-<matière>-<n>", "date": "AAAA-MM-JJ", "start": "HH:mm", "durationMin": nombre entier de minutes,
+    "subjectId", "ficheId"? ou "chapterId"? (jamais les deux), "type": "cours" | "exercices" | "fiche" | "entrainement" }.
+- Niveaux de maîtrise (0 à 4) : ils sont réglés dans l'application. Ne produis JAMAIS "level" d'un chapitre (ni "level" ni "note" d'une
+  session d'entraînement), sauf si je te le demande explicitement ; alors "level" est un entier de 0 à 4 : matières scientifiques
+  0 pas encore appris, 1 cours appris, 2 exercices de base faits ou commencés, 3 approfondissement, 4 niveau bac et sujets difficiles ;
+  matières littéraires 0 sujet et connaissances non appris, 1 peu maîtrisé, 2 moyen, 3 bien (forme bien, contenu bien à moyen),
+  4 excellent (forme et contenu excellents). Le niveau 1 d'une matière scientifique est calculé par l'application (toutes les fiches du
+  chapitre maîtrisées) : ne l'écris pas. "note" (texte libre de 2 000 caractères au plus, forme et contenu) ne va que sur une
+  session de type "entrainement". Le type de matière ("kind") se propose seulement pour une NOUVELLE matière.
+- Mon profil ("studentProfiles") : UN par matière, id "profil-<subjectId>" (celui du contexte s'il existe). Points forts et
+  points faibles = phrases courtes et concrètes, tirées de mes copies et de ce que je te dis ; "notesMd" = conseils en Markdown.
+  Renvoie le profil en entier (les listes remplacent les anciennes).
+- Copies ("copies") : je les ajoute dans l'application avec leurs photos et PDF ; sans connecteur tu ne vois pas ces fichiers,
+  avec le connecteur seulement par get_copy_files quand je te le demande. Tu peux écrire
+  ou compléter l'analyse ("analysisMd") d'une copie du contexte (même "id", en renvoyant ses autres champs tels quels), ou créer
+  une copie sans fichier si je te la décris. "kind" : "copie" (évaluation, DS, composition notée), "entrainement" (sujet fait
+  et corrigé), "reference" (copie d'un très bon élève : analyse en deux parties « ## Ce qu'elle réussit » et
+  « ## Ce dont m'inspirer », AUCUN nom d'élève). N'invente JAMAIS de note : "grade" seulement si je te la donne
+  (ex. { "value": 14.5, "outOf": 20 }), "coef" seulement si je te le donne. Ne produis JAMAIS "files" ni "anonymized" :
+  l'application les gère (un import sans "files" garde mes fichiers).
 ```
 
 Le format accepte aussi les autres listes de la sauvegarde (`manualBlocks`, `slotExceptions`, `revisionTasks`, `journal`,
-`settings`) : le chat n'a pas à les produire.
+`studySessions` (temps chronométré, P2-M18 ; seulement sur demande, voir la règle ci-dessus), `grades`, `sleepLogs` et `screenTimeLogs` (module privé « Cycle et suivi », P2-M10 : jamais par le chat), `settings`), le champ facultatif `reviewedOn` des fiches et des chapitres (liste de dates `AAAA-MM-JJ`, les jours cochés, P2-M17) et, dans une copie (P2-M23), `files` (chemin, nom, type et taille des photos et PDF envoyés depuis l'app) et `anonymized` (copie de référence dont le nom a été masqué) :
+le chat n'a pas à les produire.
 Des fichiers d'exemple sont dans [`../examples`](../examples/README.md).
