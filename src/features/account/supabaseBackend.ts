@@ -6,6 +6,8 @@ import {
   type AdminAccess,
   type AdminAccount,
   type AdminLogEntry,
+  type PasswordAuth,
+  type PasswordResult,
   classifyError,
   cloudError,
   type ClaudeAccess,
@@ -18,6 +20,7 @@ import {
   type StoredObject,
 } from './cloudBackend';
 import { parisDateTime, toCloudData, type RemoteDocument } from './cloudSync';
+import { authMessage, isWrongPassword } from '../auth/authMessages';
 
 /** Session of the account in this browser (outside the store and the exports, like the theme). */
 export const AUTH_STORAGE_KEY = 'dashboard-cours:auth';
@@ -52,7 +55,9 @@ function toDocument(row: DocumentRow): RemoteDocument {
 export function createSupabaseBackend(config: CloudConfig, options: Options = {}): CloudBackend {
   const auth: NonNullable<SupabaseClientOptions<'public'>['auth']> = {
     storageKey: AUTH_STORAGE_KEY,
-    flowType: 'pkce',
+    // Same as Paulin's other app: the links of the e-mails carry the session, so they work on any device
+    // (a PKCE link only works in the browser that asked for it).
+    flowType: 'implicit',
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: typeof window !== 'undefined',
@@ -304,10 +309,83 @@ export function createSupabaseBackend(config: CloudConfig, options: Options = {}
     act: (action, userId) => rpc<string>('admin_action', { action, target: userId }),
   };
 
+  const failed = (error: unknown): PasswordResult => ({ ok: false, message: authMessage(error), wrongPassword: isWrongPassword(error) });
+  const clean = (email: string) => email.trim().toLowerCase();
+
+  const password: PasswordAuth = {
+    async signIn(email, secret) {
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email: clean(email), password: secret });
+        if (error) return failed(error);
+        return { ok: true, user: toUser(data.user) };
+      } catch (error) {
+        return failed(error);
+      }
+    },
+    async signUp(email, secret) {
+      try {
+        const { data, error } = await client.auth.signUp({ email: clean(email), password: secret, options: { emailRedirectTo: redirectTo() } });
+        if (error) return failed(error);
+        // An address that already has an account comes back with no identity (Supabase does not say more).
+        if (data.user && data.user.identities && data.user.identities.length === 0) {
+          return { ok: false, exists: true, message: 'Un compte existe déjà avec cette adresse. Connecte-toi, ou utilise « Mot de passe oublié ».' };
+        }
+        return { ok: true, user: data.session ? toUser(data.user) : null };
+      } catch (error) {
+        return failed(error);
+      }
+    },
+    async verifySignup(email, code) {
+      try {
+        const { data, error } = await client.auth.verifyOtp({ email: clean(email), token: code, type: 'email' });
+        if (error) return failed(error);
+        return { ok: true, user: toUser(data.user) };
+      } catch (error) {
+        return failed(error);
+      }
+    },
+    async sendReset(email) {
+      try {
+        const { error } = await client.auth.resetPasswordForEmail(clean(email), { redirectTo: redirectTo() });
+        if (error) return failed(error);
+        return { ok: true, user: null };
+      } catch (error) {
+        return failed(error);
+      }
+    },
+    async setPassword(secret) {
+      try {
+        const { data, error } = await client.auth.updateUser({ password: secret });
+        if (error && !/different from the old/i.test(error.message)) return failed(error);
+        return { ok: true, user: toUser(data.user) };
+      } catch (error) {
+        return failed(error);
+      }
+    },
+    onRecovery(listener) {
+      const { data } = client.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') listener();
+      });
+      return () => data.subscription.unsubscribe();
+    },
+    async resetWithCode(email, code, secret) {
+      try {
+        const { data, error } = await client.auth.verifyOtp({ email: clean(email), token: code, type: 'recovery' });
+        if (error) return failed(error);
+        const updated = await client.auth.updateUser({ password: secret });
+        if (updated.error && !/different from the old/i.test(updated.error.message)) return failed(updated.error);
+        return { ok: true, user: toUser(data.user) };
+      } catch (error) {
+        return failed(error);
+      }
+    },
+  };
+
   return {
     files,
     claude,
     admin,
+    password,
     getUser: currentUser,
 
     onUserChange(listener) {

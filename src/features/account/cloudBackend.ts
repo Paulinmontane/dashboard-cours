@@ -117,6 +117,26 @@ export interface AdminAccess {
   act(action: AdminActionName, userId: string): Promise<CloudResult<string>>;
 }
 
+/** Result of an e-mail + password step: the signed-in user (or null when a code is still needed), or a message. */
+export type PasswordResult = { ok: true; user: CloudUser | null } | { ok: false; message: string; wrongPassword?: boolean; exists?: boolean };
+
+/** Sign-in screen of the app (src/features/auth): e-mail + password, like Paulin's other app. */
+export interface PasswordAuth {
+  signIn(email: string, password: string): Promise<PasswordResult>;
+  /** Creates the account; `user` is null when the e-mail must first be confirmed with the code it contains. */
+  signUp(email: string, password: string): Promise<PasswordResult>;
+  /** Confirms a new account with the code of its e-mail (signs in). */
+  verifySignup(email: string, code: string): Promise<PasswordResult>;
+  /** Sends the e-mail with the code to choose a new password (also the first password of an account made by an admin). */
+  sendReset(email: string): Promise<PasswordResult>;
+  /** Saves a new password for the signed-in account (after the link of the « mot de passe oublié » e-mail). */
+  setPassword(password: string): Promise<PasswordResult>;
+  /** Called when the link of a « mot de passe oublié » e-mail has just signed this browser in. */
+  onRecovery(listener: () => void): () => void;
+  /** Checks the code of that e-mail, then saves the new password (signs in). */
+  resetWithCode(email: string, code: string, password: string): Promise<PasswordResult>;
+}
+
 export interface CloudBackend {
   /** The signed-in user of this browser, if any (read from the saved session). */
   getUser(): Promise<CloudUser | null>;
@@ -144,6 +164,8 @@ export interface CloudBackend {
   claude?: ClaudeAccess;
   /** The admin page; absent when this service has none. */
   admin?: AdminAccess;
+  /** E-mail + password sign-in; absent when this service has none. */
+  password?: PasswordAuth;
 }
 
 export type CloudConfig = { url: string; key: string };
