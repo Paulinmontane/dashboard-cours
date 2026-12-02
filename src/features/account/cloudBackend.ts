@@ -74,6 +74,49 @@ export interface ClaudeAccess {
   changes(limit: number): Promise<CloudResult<ClaudeChange[]>>;
 }
 
+/** An account as the admin page sees it (function admin_accounts, script 004): sizes only, never the data. */
+export type AdminAccount = {
+  id: string;
+  email: string;
+  createdOn: string;
+  lastSignIn: string | null;
+  banned: boolean;
+  admin: boolean;
+  permanent: boolean;
+  revision: number | null;
+  dataUpdatedAt: string | null;
+  dataKb: number | null;
+  versionsKept: number;
+  files: number;
+  claudeChanges: number;
+};
+
+export type AdminOverview = {
+  accounts: number;
+  withData: number;
+  active7Days: number;
+  saved7Days: number;
+  dataKb: number;
+  files: number;
+  filesKb: number;
+  databaseKb: number;
+};
+
+export type AdminLogEntry = { at: string; admin: string; action: string; target: string | null };
+
+export type AdminActionName = 'donner_admin' | 'retirer_admin' | 'bannir' | 'debannir' | 'deconnecter' | 'supprimer';
+
+/** The admin page (script 004): every call is checked by the server (public.is_admin()). */
+export interface AdminAccess {
+  status(): Promise<CloudResult<{ admin: boolean; permanent: boolean }>>;
+  overview(): Promise<CloudResult<AdminOverview>>;
+  accounts(): Promise<CloudResult<AdminAccount[]>>;
+  log(limit: number): Promise<CloudResult<AdminLogEntry[]>>;
+  /** Server answer: 'ok' or a reason code (see adminView.ts). */
+  createAccount(email: string): Promise<CloudResult<string>>;
+  act(action: AdminActionName, userId: string): Promise<CloudResult<string>>;
+}
+
 export interface CloudBackend {
   /** The signed-in user of this browser, if any (read from the saved session). */
   getUser(): Promise<CloudUser | null>;
@@ -99,6 +142,8 @@ export interface CloudBackend {
   files?: FileStore;
   /** The Claude connector (P2-M24); absent when this service has none. */
   claude?: ClaudeAccess;
+  /** The admin page; absent when this service has none. */
+  admin?: AdminAccess;
 }
 
 export type CloudConfig = { url: string; key: string };

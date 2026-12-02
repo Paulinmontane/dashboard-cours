@@ -227,7 +227,7 @@ function dayWord(date: string, today: string): string {
  * « Bilan du soir » for Claude: today's lessons (week parity, holidays, exceptions), homework for the next school day
  * and late, DS and evaluations of the next 7 days with their program, fiches and chapters checked today and those of
  * « Révisions du jour » still to check, time measured today, whether today's journal exists, and the short
- * questions to ask Romain. Read only; the same app functions as the screens.
+ * questions to ask Paulin. Read only; the same app functions as the screens.
  */
 export function eveningReview(data: AppData, today: string): string[] {
   const subject = subjectNameOf(data);
@@ -239,7 +239,7 @@ export function eveningReview(data: AppData, today: string): string[] {
     lines.push(
       `Vacances : « ${holiday.label} » (du ${holiday.start} au ${holiday.end}). Pas de cours aujourd’hui : rien à faire ce soir.`,
       '',
-      'Questions à poser à Romain : aucune. Dis-lui seulement « Vacances : rien à faire ce soir. » et n’écris rien.',
+      'Questions à poser à Paulin : aucune. Dis-lui seulement « Vacances : rien à faire ce soir. » et n’écris rien.',
     );
     return lines;
   }
@@ -352,7 +352,7 @@ export function eveningReview(data: AppData, today: string): string[] {
     questions.push('As-tu révisé une fiche ou un chapitre aujourd’hui ? Je le coche.');
   }
   if (minutes === 0) questions.push('As-tu révisé sans le chronomètre ? Si tu veux que je l’ajoute : combien de temps, dans quelle matière ?');
-  lines.push('', 'Questions à poser à Romain (courtes, toutes d’un coup ; n’écris rien avant ses réponses) :', ...questions.map((q, i) => `${i + 1}. ${q}`));
+  lines.push('', 'Questions à poser à Paulin (courtes, toutes d’un coup ; n’écris rien avant ses réponses) :', ...questions.map((q, i) => `${i + 1}. ${q}`));
   return lines;
 }
 
@@ -408,7 +408,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * `progress` (P2-M25, evening review): the status sent for an existing fiche or chapter replaces Romain's, and the
+ * `progress` (P2-M25, evening review): the status sent for an existing fiche or chapter replaces Paulin's, and the
  * days it was checked as revised are ADDED to the days already there (never removed: unchecking stays in the app).
  * The level entered by hand is kept, as always.
  */
@@ -485,7 +485,7 @@ export function planWrite(data: AppData, input: unknown, { progress = false }: {
   for (const key of COLLECTION_KEYS) {
     const kept = new Set(next[key].map((i) => i.id));
     const lost = data[key].filter((i) => !kept.has(i.id));
-    if (lost.length) return refused(`Suppression refusée (${ITEM_WORDS[key][1]} : ${lost.map((i) => i.id).join(', ')}). Seul Romain supprime, dans l’app.`);
+    if (lost.length) return refused(`Suppression refusée (${ITEM_WORDS[key][1]} : ${lost.map((i) => i.id).join(', ')}). Seul Paulin supprime, dans l’app.`);
   }
 
   // Changes are measured on the final data (with `progress`, a status or a checked day is a change too).

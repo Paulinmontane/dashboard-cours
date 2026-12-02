@@ -92,7 +92,7 @@ describe('connector over HTTP (P2-M24)', () => {
     expect(JSON.stringify(await refused.json())).toContain('n’est pas autorisé');
   });
 
-  it('serves MCP to Romain’s Claude: initialize, tools, notifications, batches', async () => {
+  it('serves MCP to Paulin’s Claude: initialize, tools, notifications, batches', async () => {
     const token = claudeToken();
     const auth = fakeAuth([token]);
     const init = await call(post({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude' } } }, token), auth);

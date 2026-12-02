@@ -1,5 +1,9 @@
 # Stockage en ligne et comptes : mise en place (V2.2, P2-M14)
 
+> **Site de Paulin (déc. 2026)** : déjà fait par Claude. Projet Supabase `dashboard-cours` (réf. `gtpyrwrsdjrxqhvggcwf`),
+> scripts 001 à 004 appliqués, compte propriétaire créé, valeurs publiques dans `.github/workflows/deploy.yml`.
+> Restent seulement les réglages *Authentication* du point 4 ; les comptes s'ajoutent depuis la page **Admin**.
+
 Ce guide te fait créer le service en ligne (Supabase), le brancher au site, puis envoyer tes données sur ton compte.
 Compte environ 30 minutes, sur le PC. Tu ne crées **aucun mot de passe pour l'app** : on se connecte avec un code reçu par e-mail.
 

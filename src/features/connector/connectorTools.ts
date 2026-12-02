@@ -75,7 +75,7 @@ export const TOOLS: ToolDefinition[] = [
   readOnly(
     'get_context',
     'Lire le contexte',
-    'Contexte du Dashboard Cours de Romain (élève de Terminale) : matières, profils de profs, « Mon profil », chapitres avec statut et niveau, ' +
+    'Contexte du Dashboard Cours de Paulin (élève de Terminale) : matières, profils de profs, « Mon profil », chapitres avec statut et niveau, ' +
       'fiches récentes, échéances à venir, copies récentes, avec leurs identifiants (id). À lire en premier dans chaque conversation : ' +
       'réutilise exactement ces id pour lire ou modifier un élément.',
   ),
@@ -88,10 +88,10 @@ export const TOOLS: ToolDefinition[] = [
   readOnly(
     'get_evening_review',
     'Lire le bilan du soir',
-    'Bilan du soir de Romain pour aujourd’hui (heure de Paris) : cours du jour (emploi du temps, semaines paires ou impaires, vacances), ' +
+    'Bilan du soir de Paulin pour aujourd’hui (heure de Paris) : cours du jour (emploi du temps, semaines paires ou impaires, vacances), ' +
       'devoirs pour le prochain jour de cours et devoirs en retard, DS et évaluations des 7 prochains jours avec leur programme, ' +
       'fiches et chapitres cochés aujourd’hui et révisions du jour encore à cocher, temps chronométré aujourd’hui, bilan du soir (journal) déjà écrit ou non, ' +
-      'puis les questions courtes à poser à Romain. À appeler au début de chaque bilan du soir ; pendant les vacances, il dit qu’il n’y a rien à faire.',
+      'puis les questions courtes à poser à Paulin. À appeler au début de chaque bilan du soir ; pendant les vacances, il dit qu’il n’y a rien à faire.',
   ),
   readOnly(
     'list_items',
@@ -145,7 +145,7 @@ export const TOOLS: ToolDefinition[] = [
   readOnly(
     'get_copy_files',
     'Voir les photos d’une copie',
-    'Images d’une copie (photos des pages, PDF), seulement quand Romain le demande pour une copie précise. Fichiers numérotés comme dans get_item. ' +
+    'Images d’une copie (photos des pages, PDF), seulement quand Paulin le demande pour une copie précise. Fichiers numérotés comme dans get_item. ' +
       `« apercu » : petites images (jusqu’à ${MAX_PREVIEWS_PER_CALL} par appel) ; « complet » : un fichier en taille réelle par appel (pour lire l’écriture). ` +
       'Lecture seule ; ne décris pas le nom d’un élève visible sur une copie de référence.',
     {
@@ -163,13 +163,13 @@ export const TOOLS: ToolDefinition[] = [
     name: 'write_items',
     title: 'Écrire dans les cours',
     description:
-      'Crée ou met à jour des éléments du Dashboard Cours (fiches, chapitres, échéances, profils, analyses de copies…), directement sur le compte de Romain : ' +
+      'Crée ou met à jour des éléments du Dashboard Cours (fiches, chapitres, échéances, profils, analyses de copies…), directement sur le compte de Paulin : ' +
       'l’app les reçoit par la synchronisation. « data » est un bloc au format "dashboard-import" version 1 (mêmes champs que la consigne du Projet), ' +
       'par exemple { "fiches": [ { …fiche complète… } ] }. Chaque élément est complet (pas de champ partiel) : pour modifier, pars de get_item. ' +
       'Création ou mise à jour par id, statut et niveau existants gardés ; aucune suppression possible ; "settings" et les fichiers des copies sont refusés. ' +
       '« progress » : true applique aussi le statut envoyé et AJOUTE les jours cochés envoyés (reviewedOn) d’une fiche ou d’un chapitre existant ' +
-      '(pour cocher « révisé aujourd’hui » ou changer un statut que Romain t’a donné ; aucun jour n’est jamais retiré, le niveau saisi est gardé). ' +
-      'Annonce à Romain ce que tu vas écrire avant d’écrire ; « dry_run » : true montre ce qui changerait sans rien enregistrer.',
+      '(pour cocher « révisé aujourd’hui » ou changer un statut que Paulin t’a donné ; aucun jour n’est jamais retiré, le niveau saisi est gardé). ' +
+      'Annonce à Paulin ce que tu vas écrire avant d’écrire ; « dry_run » : true montre ce qui changerait sans rien enregistrer.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -192,10 +192,10 @@ const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: v
 const failure = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }], isError: true });
 
 const MESSAGES = {
-  noDocument: 'Le compte en ligne de Romain est encore vide : il doit d’abord ouvrir l’app, se connecter et envoyer ses données (Paramètres → Compte en ligne).',
+  noDocument: 'Le compte en ligne de Paulin est encore vide : il doit d’abord ouvrir l’app, se connecter et envoyer ses données (Paramètres → Compte en ligne).',
   outdated: (version: number) =>
     `Les données ont été enregistrées par une version plus récente de l’app (format ${version}, le connecteur connaît le format ${SCHEMA_VERSION}). ` +
-    'Rien n’est écrit : il faut redéployer le connecteur (dis-le à Romain).',
+    'Rien n’est écrit : il faut redéployer le connecteur (dis-le à Paulin).',
   busy: 'Le compte a changé plusieurs fois pendant l’écriture (l’app synchronisait). Rien n’est écrit : réessaie dans un instant.',
 };
 
@@ -275,8 +275,8 @@ async function copyFiles(store: ConnectorStore, data: AppData, args: Record<stri
       continue;
     }
     if (file.type === 'application/pdf' && !usePreview) {
-      // An embedded file: Claude reads it when it can; otherwise Romain opens it in the app.
-      content.push({ type: 'text', text: `Fichier ${listed[number - 1]} (PDF joint ; si tu ne peux pas le lire, demande à Romain une photo des pages) :` });
+      // An embedded file: Claude reads it when it can; otherwise Paulin opens it in the app.
+      content.push({ type: 'text', text: `Fichier ${listed[number - 1]} (PDF joint ; si tu ne peux pas le lire, demande à Paulin une photo des pages) :` });
       content.push({ type: 'resource', resource: { uri: `dashboard-cours://copies/${encodeURIComponent(copy.id)}/${number}`, mimeType: 'application/pdf', blob: toBase64(read.bytes) } });
       continue;
     }

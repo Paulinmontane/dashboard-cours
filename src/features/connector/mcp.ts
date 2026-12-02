@@ -9,8 +9,8 @@ export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '202
 export const SERVER_INFO = { name: 'dashboard-cours', title: 'Dashboard Cours', version: '2.6.0' };
 
 const INSTRUCTIONS =
-  'Données de cours de Romain (élève de Terminale) : lis d’abord get_context. Lecture libre ; pour écrire, annonce à Romain ce que tu vas ' +
-  'changer, puis write_items. Aucune suppression possible : Romain supprime dans l’app. N’invente ni note, ni coefficient, ni niveau.';
+  'Données de cours de Paulin (élève de Terminale) : lis d’abord get_context. Lecture libre ; pour écrire, annonce à Paulin ce que tu vas ' +
+  'changer, puis write_items. Aucune suppression possible : Paulin supprime dans l’app. N’invente ni note, ni coefficient, ni niveau.';
 
 type JsonRpcId = string | number | null;
 type JsonRpcRequest = { jsonrpc: '2.0'; id?: JsonRpcId; method: string; params?: unknown };

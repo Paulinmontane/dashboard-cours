@@ -3,6 +3,9 @@
 // enforced by the server's row-level security (docs/supabase/001-app-documents.sql).
 import { createClient, type SupabaseClientOptions, type User } from '@supabase/supabase-js';
 import {
+  type AdminAccess,
+  type AdminAccount,
+  type AdminLogEntry,
   classifyError,
   cloudError,
   type ClaudeAccess,
@@ -225,9 +228,86 @@ export function createSupabaseBackend(config: CloudConfig, options: Options = {}
     },
   };
 
+  /** Runs a function of script 004 and gives back its result as it is. */
+  async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<{ ok: true; value: T } | { ok: false; error: ReturnType<typeof cloudError> }> {
+    try {
+      const { data, error } = await client.rpc(name, args);
+      if (error) return { ok: false, error: classifyError(error) };
+      return { ok: true, value: data as T };
+    } catch (error) {
+      return { ok: false, error: classifyError(error) };
+    }
+  }
+
+  const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+
+  const admin: AdminAccess = {
+    async status() {
+      const result = await rpc<{ admin?: boolean; permanent?: boolean } | null>('my_admin_status');
+      if (!result.ok) return result;
+      return { ok: true, value: { admin: result.value?.admin === true, permanent: result.value?.permanent === true } };
+    },
+    async overview() {
+      const result = await rpc<Record<string, unknown> | null>('admin_overview');
+      if (!result.ok) return result;
+      const o = result.value ?? {};
+      const n = (key: string) => Number(o[key] ?? 0);
+      return {
+        ok: true,
+        value: {
+          accounts: n('accounts'),
+          withData: n('with_data'),
+          active7Days: n('active_7_days'),
+          saved7Days: n('saved_7_days'),
+          dataKb: n('data_kb'),
+          files: n('files'),
+          filesKb: n('files_kb'),
+          databaseKb: n('database_kb'),
+        },
+      };
+    },
+    async accounts() {
+      const result = await rpc<Record<string, unknown>[] | null>('admin_accounts');
+      if (!result.ok) return result;
+      return {
+        ok: true,
+        value: (result.value ?? []).map(
+          (row): AdminAccount => ({
+            id: String(row.id),
+            email: String(row.email ?? ''),
+            createdOn: String(row.created_on ?? ''),
+            lastSignIn: typeof row.last_sign_in === 'string' ? parisDateTime(row.last_sign_in) : null,
+            banned: row.banned === true,
+            admin: row.admin === true,
+            permanent: row.permanent === true,
+            revision: num(row.revision),
+            dataUpdatedAt: typeof row.data_updated_at === 'string' ? parisDateTime(row.data_updated_at) : null,
+            dataKb: num(row.data_kb),
+            versionsKept: Number(row.versions_kept ?? 0),
+            files: Number(row.files ?? 0),
+            claudeChanges: Number(row.claude_changes ?? 0),
+          }),
+        ),
+      };
+    },
+    async log(limit) {
+      try {
+        const { data, error } = await client.from('admin_log').select('at, admin, action, target').order('id', { ascending: false }).limit(limit);
+        if (error) return { ok: false, error: classifyError(error) };
+        const rows = (data ?? []) as { at: string; admin: string; action: string; target: string | null }[];
+        return { ok: true, value: rows.map((row): AdminLogEntry => ({ at: parisDateTime(row.at), admin: row.admin, action: row.action, target: row.target })) };
+      } catch (error) {
+        return { ok: false, error: classifyError(error) };
+      }
+    },
+    createAccount: (email) => rpc<string>('admin_create_account', { new_email: email }),
+    act: (action, userId) => rpc<string>('admin_action', { action, target: userId }),
+  };
+
   return {
     files,
     claude,
+    admin,
     getUser: currentUser,
 
     onUserChange(listener) {

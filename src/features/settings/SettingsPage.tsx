@@ -14,6 +14,9 @@ import { VersionSection } from './VersionSection';
 // « Claude connecté » (P2-M24): loaded on demand, it needs the online service anyway.
 const ClaudeConnectionSection = lazy(() => import('../connector/ClaudeConnectionSection').then((module) => ({ default: module.ClaudeConnectionSection })));
 
+// « Admin » card: only for an administrator account, loaded on demand.
+const AdminLink = lazy(() => import('../admin/AdminLink').then((module) => ({ default: module.AdminLink })));
+
 export function SettingsPage() {
   return (
     <>
@@ -33,6 +36,9 @@ export function SettingsPage() {
         <AccountSection />
         <Suspense fallback={null}>
           <ClaudeConnectionSection />
+        </Suspense>
+        <Suspense fallback={null}>
+          <AdminLink />
         </Suspense>
         <PhoneSection />
         <BackupSection />

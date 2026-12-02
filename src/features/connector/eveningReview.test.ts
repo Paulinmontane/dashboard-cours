@@ -60,7 +60,7 @@ describe('eveningReview (P2-M25)', () => {
       'Bilan du soir du lundi 21 décembre 2026 (2026-12-21).',
       'Vacances : « Vacances de Noël » (du 2026-12-19 au 2027-01-03). Pas de cours aujourd’hui : rien à faire ce soir.',
       '',
-      'Questions à poser à Romain : aucune. Dis-lui seulement « Vacances : rien à faire ce soir. » et n’écris rien.',
+      'Questions à poser à Paulin : aucune. Dis-lui seulement « Vacances : rien à faire ce soir. » et n’écris rien.',
     ]);
   });
 

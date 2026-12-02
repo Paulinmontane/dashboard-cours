@@ -103,7 +103,7 @@ describe('Claude connector tools (P2-M24)', () => {
     const store = createPgliteConnectorStore(db, A);
     const fiche = { ...dataA.fiches[0]!, contentMd: 'Avant\n\nAjout de Claude', status: 'a_revoir', reviewedOn: [] };
     const deadline = makeDeadline({ id: 'ds-maths', subjectId: 'maths', title: 'DS de maths', date: '2026-12-15' });
-    const result = await callTool('write_items', { data: { fiches: [fiche], deadlines: [deadline] }, note: 'Phrase demandée par Romain' }, store, NOW);
+    const result = await callTool('write_items', { data: { fiches: [fiche], deadlines: [deadline] }, note: 'Phrase demandée par Paulin' }, store, NOW);
     expect(result.isError).toBeUndefined();
     expect(textOf(result)).toContain('Enregistré : 1 fiche mise à jour, 1 échéance ajoutée.');
     const doc = await docOf(A);
@@ -111,12 +111,12 @@ describe('Claude connector tools (P2-M24)', () => {
     expect(doc!.schema_version).toBe(SCHEMA_VERSION);
     const saved = doc!.data.fiches.find((f) => f.id === 'japon')!;
     expect(saved.contentMd).toBe('Avant\n\nAjout de Claude');
-    // keepProgress: Claude's status and empty days do not overwrite Romain's progress.
+    // keepProgress: Claude's status and empty days do not overwrite Paulin's progress.
     expect(saved.status).toBe('maitrise');
     expect(saved.reviewedOn).toEqual(['2026-12-01']);
     expect(doc!.data.deadlines.map((d) => d.id)).toEqual(['ds-histoire', 'ds-maths']);
     expect(await changesOf(A)).toEqual([
-      { summary: '1 fiche mise à jour, 1 échéance ajoutée', note: 'Phrase demandée par Romain', client_id: 'claude-test', revision_before: 1, revision_after: 2 },
+      { summary: '1 fiche mise à jour, 1 échéance ajoutée', note: 'Phrase demandée par Paulin', client_id: 'claude-test', revision_before: 1, revision_after: 2 },
     ]);
     expect(textOf(await callTool('get_item', { collection: 'fiches', id: 'japon' }, store, NOW))).toContain('Ajout de Claude');
     // B is untouched.
@@ -201,7 +201,7 @@ describe('Claude connector tools (P2-M24)', () => {
     expect(review).toContain('DS et évaluations des 7 prochains jours :\n- (aucun)');
     expect(review).toContain('- chapitre ch-asie : Ch1 – Asie (Histoire, moyen, révisé 1 fois) pour « DS n°2 » (J-8)');
     expect(review).toContain('pas encore écrit (id à utiliser : journal-2026-12-02)');
-    expect(review).toContain('Questions à poser à Romain');
+    expect(review).toContain('Questions à poser à Paulin');
     expect(review).not.toContain('Secret de B');
     const other = textOf(await callTool('get_evening_review', {}, createPgliteConnectorStore(db, B), NOW));
     expect(other).not.toContain('ds-histoire');
@@ -283,7 +283,7 @@ describe('Claude connector tools (P2-M24)', () => {
     await db.query('delete from public.app_documents where user_id = $1', [A]);
     const result = await callTool('get_context', {}, createPgliteConnectorStore(db, A), NOW);
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('Le compte en ligne de Romain est encore vide');
+    expect(textOf(result)).toContain('Le compte en ligne de Paulin est encore vide');
   });
 
   it('logs nothing with a token that is not an OAuth client’s, but the write itself is kept', async () => {

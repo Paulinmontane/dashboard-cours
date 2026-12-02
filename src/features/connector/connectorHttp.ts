@@ -193,7 +193,7 @@ export async function handleConnectorRequest(request: Request, env: ConnectorEnv
     return forbidden('Ce connecteur s’utilise seulement depuis Claude (jeton OAuth), pas avec une session de l’app.');
   }
   if (!env.allowedUserIds.includes(user.id)) {
-    return forbidden('Ce compte n’est pas autorisé à utiliser le connecteur Claude du Dashboard Cours (réservé pour l’instant au compte de Romain).');
+    return forbidden('Ce compte n’est pas autorisé à utiliser le connecteur Claude du Dashboard Cours (réservé pour l’instant au compte de Paulin).');
   }
 
   const raw = await request.text();

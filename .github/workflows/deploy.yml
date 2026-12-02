@@ -28,9 +28,10 @@ jobs:
       - run: npm run build
         env:
           GITHUB_PAGES: 'true'
-          # Optional online accounts (P2-M14): public Supabase values, set in Settings → Secrets and variables → Actions → Variables.
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Online accounts (P2-M14): Supabase project « dashboard-cours ». Public values (the publishable key is made to be
+          # in the site; the rules on the server protect the data). A repository variable of the same name overrides them.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://gtpyrwrsdjrxqhvggcwf.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_9mzIPgFSIQCpkclLXQxMCA_gW5yS5KS' }}
       - uses: actions/configure-pages@v5
         with:
           enablement: true

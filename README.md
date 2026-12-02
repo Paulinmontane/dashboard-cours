@@ -60,6 +60,15 @@ Mise en production : branche de travail, pull request, sauvegarde depuis le site
 - [`docs/journal-finitions-v1.md`](docs/journal-finitions-v1.md) : le détail des finitions de la V1.
 - [`CLAUDE.md`](CLAUDE.md) : les consignes de travail pour Claude Code.
 
+## Comptes en ligne et page Admin
+
+- Service : projet Supabase **dashboard-cours** (région Paris), séparé des autres projets.
+  Scripts SQL dans [`docs/supabase`](docs/supabase) : 001 données, 002 fichiers des copies, 003 journal de Claude, 004 admin.
+- Connexion par code reçu par e-mail ; inscriptions fermées : un admin ajoute les comptes.
+- **Page Admin** : `#/admin` (lien dans Paramètres pour un compte admin). Vue d'ensemble, comptes (taille des données
+  seulement, jamais leur contenu), ajout d'un compte, rendre admin, déconnecter, bloquer, supprimer, journal des admins.
+  Le propriétaire (admin « permanent ») ne peut pas être modifié ; seul lui gère les admins.
+
 ## Crédits
 
 Projet créé à l'origine par Romain (V1 à V2.7), repris et maintenu par Paulin Montane depuis novembre 2026.
