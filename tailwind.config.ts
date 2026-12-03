@@ -1,6 +1,6 @@
 import type { Config } from 'tailwindcss';
 import plugin from 'tailwindcss/plugin';
-import { effects, fonts, fontSizes, hero, hexToChannels, radii, shadows, tailwindColors, themeVariables } from './src/ui/tokens';
+import { fonts, fontSizes, fontWeights, radii, shadows, tailwindColors, themeVariables } from './src/ui/tokens';
 
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
@@ -13,11 +13,7 @@ export default {
       boxShadow: shadows,
       fontFamily: { sans: [...fonts.sans] },
       fontSize: fontSizes,
-      backgroundImage: {
-        'gradient-brand': 'var(--gradient-brand)',
-        'gradient-text': 'var(--gradient-text)',
-        'gradient-hero': 'var(--gradient-hero)',
-      },
+      fontWeight: fontWeights,
       transitionTimingFunction: { out: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     },
   },
@@ -27,14 +23,6 @@ export default {
       addBase({
         ':root': { ...themeVariables('light'), colorScheme: 'light' },
         '[data-theme="dark"]': { ...themeVariables('dark'), colorScheme: 'dark' },
-        // Always-dark island (welcome banner): dark colors in both themes, page effects unchanged.
-        '.theme-dark-island': {
-          ...themeVariables('dark', false),
-          '--gradient-text': effects.dark['gradient-text'],
-          '--c-muted': hexToChannels(hero.muted),
-          colorScheme: 'dark',
-          color: 'rgb(var(--c-text))',
-        },
       });
     }),
   ],

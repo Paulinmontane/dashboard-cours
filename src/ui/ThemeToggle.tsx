@@ -1,10 +1,9 @@
-import { AnimatePresence, motion } from 'framer-motion';
-import { Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useThemeStore } from './useTheme';
 
 type Props = { className?: string; withLabel?: boolean };
 
-/** One button: pressed = dark theme. The icon turns and fades when the theme changes. */
+/** One button that switches to the other theme (an explicit Clair or Sombre choice). The icon simply changes. */
 export function ThemeToggle({ className = '', withLabel = false }: Props) {
   const theme = useThemeStore((s) => s.theme);
   const toggle = useThemeStore((s) => s.toggle);
@@ -19,56 +18,37 @@ export function ThemeToggle({ className = '', withLabel = false }: Props) {
       title={dark ? 'Passer au thème clair' : 'Passer au thème sombre'}
       className={`fx-press inline-flex items-center gap-2.5 rounded-control text-sm font-medium text-muted hover:bg-surface-sunken hover:text-text ${className}`}
     >
-      <span className="relative inline-flex h-5 w-5 items-center justify-center" aria-hidden="true">
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.span
-            key={theme}
-            className="absolute inline-flex"
-            initial={{ opacity: 0, rotate: -60, scale: 0.6 }}
-            animate={{ opacity: 1, rotate: 0, scale: 1 }}
-            exit={{ opacity: 0, rotate: 60, scale: 0.6 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <Icon size={18} />
-          </motion.span>
-        </AnimatePresence>
-      </span>
+      <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
       {withLabel && <span>Thème sombre</span>}
     </button>
   );
 }
 
-/** « Clair » / « Sombre » choice for the settings screen. */
+/** « Auto » / « Clair » / « Sombre » choice for the settings screen (Auto follows the device). */
 export function ThemeSwitch() {
-  const theme = useThemeStore((s) => s.theme);
-  const setTheme = useThemeStore((s) => s.setTheme);
+  const preference = useThemeStore((s) => s.preference);
+  const setPreference = useThemeStore((s) => s.setPreference);
   const options = [
+    { value: 'auto', label: 'Auto', icon: Monitor },
     { value: 'light', label: 'Clair', icon: Sun },
     { value: 'dark', label: 'Sombre', icon: Moon },
   ] as const;
   return (
-    <div role="group" aria-label="Thème" className="inline-flex rounded-control border border-border bg-surface-sunken p-1">
+    <div role="group" aria-label="Thème" className="inline-flex rounded-control bg-surface-sunken p-1">
       {options.map(({ value, label, icon: Icon }) => {
-        const active = theme === value;
+        const active = preference === value;
         return (
           <button
             key={value}
             type="button"
             aria-pressed={active}
-            onClick={() => setTheme(value)}
-            className={`fx-press relative inline-flex items-center gap-2 rounded-[0.55rem] px-4 py-2 text-sm font-semibold ${
-              active ? 'text-text' : 'text-muted hover:text-text'
+            onClick={() => setPreference(value)}
+            className={`fx-press inline-flex min-h-10 items-center gap-2 rounded-[0.55rem] px-4 text-sm font-medium ${
+              active ? 'bg-surface text-text shadow-card' : 'text-muted hover:text-text'
             }`}
           >
-            {active && (
-              <motion.span
-                layoutId="theme-switch-pill"
-                className="absolute inset-0 rounded-[0.55rem] border border-border bg-surface-raised shadow-card"
-                transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-              />
-            )}
-            <Icon size={16} className="relative" aria-hidden="true" />
-            <span className="relative">{label}</span>
+            <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{label}</span>
           </button>
         );
       })}

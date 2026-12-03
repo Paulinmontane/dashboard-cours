@@ -1,94 +1,99 @@
-// Single source of truth for design tokens (conception §9). Two hand-tuned palettes, light and dark.
+// Single source of truth for design tokens (V3 « Papier » design, DESIGN.md). Two palettes, light and dark.
 // - tailwind.config.ts turns each color into a CSS variable (`--c-<name>`, RGB channels) so Tailwind
 //   opacity modifiers such as `bg-danger-soft/40` keep working in both themes.
 // - vite.config.ts uses the hex values for the PWA manifest and the `theme-color` boot script.
 // Text/background pairs are checked for contrast in both palettes in tokens.test.ts.
+//
+// Identity (Paulin, 2026-12-03): black and cream, very clean. Hierarchy comes from size, weight and space,
+// never from color. One accent only, the ink itself (black on cream by day, cream on true black at night).
+// Green, orange and red are kept for states (done, soon, late), never for decoration. No gradient, no glow,
+// no color per subject.
 
 export const lightColors = {
-  // Surfaces, from the page to the most raised layer (cool white with a lavender hint).
-  background: '#f4f5fa',
-  'surface-sunken': '#eceef6',
-  surface: '#fdfdff',
+  // Surfaces, from the page to the most raised layer: cream paper, white cards.
+  background: '#faf8f5',
+  'surface-sunken': '#f2efe9',
+  surface: '#ffffff',
   'surface-raised': '#ffffff',
-  border: '#dfe2ee',
-  'border-strong': '#80869e',
-  text: '#11131f',
-  muted: '#555b73',
-  // Very dark indigo of the brand: titles, logo, welcome banner.
-  brand: '#141a3d',
-  // Blue → violet → red identity (Romain, 2026-11-24): blue for actions, violet as the bridge.
-  primary: '#3048c9',
-  'primary-strong': '#6a3fd1',
-  'primary-soft': '#e3e8ff',
-  'primary-foreground': '#ffffff',
-  // Red of the brand (raspberry): soft fill and strong tone. Kept apart from `danger` (vermilion).
-  accent: '#ffe0e6',
-  'accent-strong': '#c42350',
+  border: '#e7e2da',
+  'border-strong': '#8c857b',
+  text: '#1f1d1a',
+  muted: '#6f6960',
+  // Titles, logo.
+  brand: '#1f1d1a',
+  // The single accent is the ink: buttons, links, selected items, progress.
+  primary: '#1f1d1a',
+  'primary-strong': '#000000',
+  'primary-soft': '#efebe4',
+  'primary-foreground': '#faf8f5',
+  // Quiet emphasis (compositions, tags): a deeper cream and a dark warm grey. Not a color.
+  accent: '#f1ede6',
+  'accent-strong': '#4a453e',
+  // States only.
   danger: '#b42318',
-  'danger-soft': '#fde5e1',
-  warning: '#8a4b0f',
-  'warning-soft': '#fcefd3',
-  success: '#17663f',
-  'success-soft': '#d6f1e0',
-  // Backdrop behind dialogs (used with an opacity) and fallback color of an unknown subject.
-  scrim: '#141a3d',
-  'subject-fallback': '#b9bdd0',
-  // Agenda categories (text on its soft background).
-  'event-perso': '#5b3a8c',
-  'event-perso-soft': '#ece4f7',
-  'event-rdv': '#1f4f8a',
-  'event-rdv-soft': '#e0ebf8',
-  'event-sortie': '#8a3b12',
-  'event-sortie-soft': '#fde6d6',
-  'event-anniversaire': '#9c2a5c',
-  'event-anniversaire-soft': '#fbe3ee',
-  'event-devoir': '#3730a3',
-  'event-devoir-soft': '#e3e3fb',
-  'event-autre': '#4d5368',
-  'event-autre-soft': '#e8eaf2',
+  'danger-soft': '#fcebe8',
+  warning: '#94540a',
+  'warning-soft': '#fbefdc',
+  success: '#1d6b3a',
+  'success-soft': '#e6f2e9',
+  // Backdrop behind dialogs (used with an opacity) and the one neutral tone of every subject.
+  scrim: '#1f1d1a',
+  'subject-fallback': '#4a453e',
+  // Agenda categories: told apart by their label and icon, never by a color.
+  'event-perso': '#3d3832',
+  'event-perso-soft': '#f1ede6',
+  'event-rdv': '#3d3832',
+  'event-rdv-soft': '#f1ede6',
+  'event-sortie': '#3d3832',
+  'event-sortie-soft': '#f1ede6',
+  'event-anniversaire': '#3d3832',
+  'event-anniversaire-soft': '#f1ede6',
+  'event-devoir': '#1f1d1a',
+  'event-devoir-soft': '#ebe6de',
+  'event-autre': '#3d3832',
+  'event-autre-soft': '#f1ede6',
 } as const;
 
 export type ColorName = keyof typeof lightColors;
 export type Palette = Record<ColorName, string>;
 
 export const darkColors: Palette = {
-  // Deep black with an indigo hint; each elevation is one step lighter.
-  background: '#07080e',
-  'surface-sunken': '#0a0b13',
-  surface: '#0e1019',
-  'surface-raised': '#151826',
-  border: '#1c2031',
-  'border-strong': '#646b88',
-  text: '#e9ebf5',
-  muted: '#9298b0',
-  brand: '#f2f3fc',
-  // Luminous blue → violet → red.
-  primary: '#8ea6ff',
-  'primary-strong': '#b896ff',
-  'primary-soft': '#151d3d',
-  'primary-foreground': '#080a18',
-  accent: '#351421',
-  'accent-strong': '#ff7d9b',
-  danger: '#ff8b7b',
-  'danger-soft': '#33120e',
-  warning: '#f2bf66',
-  'warning-soft': '#2c200b',
-  success: '#62dc98',
-  'success-soft': '#0c2718',
+  // True black page, warm dark cards; each elevation is one step lighter.
+  background: '#000000',
+  'surface-sunken': '#0d0c0b',
+  surface: '#161513',
+  'surface-raised': '#1f1e1b',
+  border: '#2a2825',
+  'border-strong': '#7a746b',
+  text: '#f5f1ea',
+  muted: '#a59f95',
+  brand: '#faf8f5',
+  primary: '#f5f1ea',
+  'primary-strong': '#ffffff',
+  'primary-soft': '#2a2724',
+  'primary-foreground': '#0a0908',
+  accent: '#24221f',
+  'accent-strong': '#d6cfc4',
+  danger: '#ff7a6b',
+  'danger-soft': '#2b100c',
+  warning: '#f5b451',
+  'warning-soft': '#2a1d08',
+  success: '#5ad68a',
+  'success-soft': '#0d2516',
   scrim: '#000000',
-  'subject-fallback': '#646a84',
-  'event-perso': '#cdb6f5',
-  'event-perso-soft': '#231933',
-  'event-rdv': '#a0c6f6',
-  'event-rdv-soft': '#0f2138',
-  'event-sortie': '#f7b893',
-  'event-sortie-soft': '#33190c',
-  'event-anniversaire': '#f4a8c9',
-  'event-anniversaire-soft': '#341326',
-  'event-devoir': '#b7b9fb',
-  'event-devoir-soft': '#1b1b42',
-  'event-autre': '#b3b8cc',
-  'event-autre-soft': '#171a26',
+  'subject-fallback': '#d6cfc4',
+  'event-perso': '#e2dcd2',
+  'event-perso-soft': '#24221f',
+  'event-rdv': '#e2dcd2',
+  'event-rdv-soft': '#24221f',
+  'event-sortie': '#e2dcd2',
+  'event-sortie-soft': '#24221f',
+  'event-anniversaire': '#e2dcd2',
+  'event-anniversaire-soft': '#24221f',
+  'event-devoir': '#f5f1ea',
+  'event-devoir-soft': '#2a2724',
+  'event-autre': '#e2dcd2',
+  'event-autre-soft': '#24221f',
 };
 
 export const palettes = { light: lightColors as Palette, dark: darkColors } as const;
@@ -97,51 +102,16 @@ export type ThemeName = keyof typeof palettes;
 /** Back-compatible alias: the light palette. */
 export const colors = lightColors;
 
-/**
- * Stops of the brand gradient (blue → violet → red), per theme. Buttons write `primary-foreground` on
- * them, so each stop is checked for contrast in tokens.test.ts.
- */
-export const brandStops: Record<ThemeName, [string, string, string]> = {
-  light: ['#2f4fd8', '#6a3fd6', '#c8234e'],
-  dark: ['#7d97ff', '#a98bff', '#ff7b98'],
-};
-
-const brandGradient = (theme: ThemeName, angle = 120) => {
-  const [blue, violet, red] = brandStops[theme];
-  return `linear-gradient(${angle}deg, ${blue} 0%, ${violet} 55%, ${red} 100%)`;
-};
-
-/**
- * Welcome banner (always dark, `.theme-dark-island`): its secondary text is lighter than the dark
- * `muted`, so it stays readable on the brightest spot of the red halo (`hero.brightest`).
- */
-export const hero = { muted: '#b8bdd3', base: '#141a3d', brightest: '#6b2150' } as const;
-
-/** Effects that cannot be expressed as one color: gradients and shadows, per theme. */
+/** Effects that cannot be expressed as one color: only soft shadows, per theme (no gradient, no glow). */
 export const effects: Record<ThemeName, Record<string, string>> = {
   light: {
-    'gradient-brand': brandGradient('light'),
-    'gradient-text': 'linear-gradient(120deg, #141a3d 0%, #3048c9 50%, #c42350 100%)',
-    'gradient-hero':
-      'radial-gradient(80% 120% at 100% 0%, rgba(59, 91, 255, 0.5) 0%, rgba(59, 91, 255, 0) 60%), radial-gradient(70% 110% at 100% 100%, rgba(224, 51, 94, 0.4) 0%, rgba(224, 51, 94, 0) 60%), radial-gradient(70% 90% at 0% 100%, rgba(140, 90, 255, 0.25) 0%, rgba(140, 90, 255, 0) 70%), linear-gradient(135deg, #141a3d 0%, #1d1645 100%)',
-    'gradient-page':
-      'radial-gradient(60rem 30rem at 85% -10%, rgba(59, 91, 255, 0.10), transparent 70%), radial-gradient(50rem 28rem at -10% 0%, rgba(224, 51, 94, 0.08), transparent 70%)',
-    'shadow-card': '0 1px 2px rgba(20, 26, 61, 0.05), 0 10px 30px -14px rgba(20, 26, 61, 0.18)',
-    'shadow-pop': '0 2px 6px rgba(20, 26, 61, 0.08), 0 24px 48px -16px rgba(20, 26, 61, 0.32)',
-    'shadow-glow': '0 10px 28px -10px rgba(106, 63, 214, 0.55)',
-    'highlight': 'rgba(255, 255, 255, 0.9)',
+    'shadow-card': '0 1px 2px rgba(31, 29, 26, 0.04), 0 8px 24px rgba(31, 29, 26, 0.06)',
+    'shadow-pop': '0 2px 6px rgba(31, 29, 26, 0.06), 0 18px 48px rgba(31, 29, 26, 0.14)',
   },
   dark: {
-    'gradient-brand': brandGradient('dark'),
-    'gradient-text': 'linear-gradient(120deg, #f2f3fc 0%, #a9bbff 45%, #c9a8ff 75%, #ff8fa8 100%)',
-    'gradient-hero':
-      'radial-gradient(80% 120% at 100% 0%, rgba(79, 110, 255, 0.36) 0%, rgba(79, 110, 255, 0) 60%), radial-gradient(70% 110% at 100% 100%, rgba(255, 77, 115, 0.28) 0%, rgba(255, 77, 115, 0) 60%), radial-gradient(70% 90% at 0% 100%, rgba(150, 100, 255, 0.2) 0%, rgba(150, 100, 255, 0) 70%), linear-gradient(135deg, #0b0c18 0%, #110d1d 100%)',
-    'gradient-page':
-      'radial-gradient(60rem 30rem at 85% -10%, rgba(79, 110, 255, 0.09), transparent 70%), radial-gradient(50rem 28rem at -10% 0%, rgba(255, 77, 115, 0.06), transparent 70%)',
-    'shadow-card': 'inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 12px 32px -18px rgba(0, 0, 0, 0.9)',
-    'shadow-pop': 'inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 28px 60px -18px rgba(0, 0, 0, 0.95)',
-    'shadow-glow': '0 10px 30px -10px rgba(140, 110, 255, 0.5)',
-    'highlight': 'rgba(255, 255, 255, 0.05)',
+    // On true black a shadow is invisible: the card stands out by its surface and its hairline border.
+    'shadow-card': '0 0 0 rgba(0, 0, 0, 0)',
+    'shadow-pop': '0 24px 60px rgba(0, 0, 0, 0.7)',
   },
 };
 
@@ -170,8 +140,9 @@ export const chromeColors: Record<ThemeName, string> = {
   dark: darkColors.background,
 };
 
+/** Rounded corners: cards 18 px, controls 12 px. */
 export const radii = {
-  card: '1.25rem',
+  card: '1.125rem',
   control: '0.75rem',
   pill: '9999px',
 } as const;
@@ -179,31 +150,46 @@ export const radii = {
 export const shadows = {
   card: 'var(--shadow-card)',
   pop: 'var(--shadow-pop)',
-  glow: 'var(--shadow-glow)',
 } as const;
 
 export const fonts = {
-  sans: ['"Manrope Variable"', 'Manrope', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
+  sans: ['"Inter Variable"', 'Inter', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
+} as const;
+
+/** Weights stay between 400 and 600 (no thin font, no heavy font): Tailwind's bold classes are capped. */
+export const fontWeights = {
+  normal: '400',
+  medium: '500',
+  semibold: '600',
+  bold: '600',
+  extrabold: '600',
+  black: '600',
 } as const;
 
 /** Type scale: [size, { lineHeight, letterSpacing, fontWeight }]. */
 type FontSize = [string, { lineHeight?: string; letterSpacing?: string; fontWeight?: string }];
 
-export const fontSizes: Record<'display' | 'title' | 'heading' | 'caption' | 'overline', FontSize> = {
-  display: ['2.25rem', { lineHeight: '2.6rem', letterSpacing: '-0.035em', fontWeight: '750' }],
-  title: ['1.75rem', { lineHeight: '2.1rem', letterSpacing: '-0.03em', fontWeight: '750' }],
-  heading: ['1.0625rem', { lineHeight: '1.5rem', letterSpacing: '-0.012em', fontWeight: '650' }],
-  caption: ['0.75rem', { lineHeight: '1rem', letterSpacing: '0.01em' }],
-  overline: ['0.6875rem', { lineHeight: '1rem', letterSpacing: '0.08em', fontWeight: '650' }],
+export const fontSizes: Record<'hero' | 'display' | 'title' | 'heading' | 'caption' | 'overline', FontSize> = {
+  // Big numbers and the greeting (Apple Santé style).
+  hero: ['3rem', { lineHeight: '1', letterSpacing: '-0.035em', fontWeight: '600' }],
+  display: ['2.25rem', { lineHeight: '2.5rem', letterSpacing: '-0.03em', fontWeight: '600' }],
+  title: ['1.75rem', { lineHeight: '2.125rem', letterSpacing: '-0.025em', fontWeight: '600' }],
+  heading: ['1.0625rem', { lineHeight: '1.5rem', letterSpacing: '-0.011em', fontWeight: '600' }],
+  caption: ['0.75rem', { lineHeight: '1rem', letterSpacing: '0' }],
+  overline: ['0.6875rem', { lineHeight: '1rem', letterSpacing: '0.06em', fontWeight: '600' }],
 };
 
-/** Motion: durations (s) and easing curves shared by CSS and framer-motion (conception §9.4). */
+/**
+ * Motion (DESIGN.md): 200 to 400 ms, one soft curve, never a bounce. Only the welcome screen is staged;
+ * everything else appears calmly (a short fade at most).
+ */
 export const motionTokens = {
-  fast: 0.15,
+  fast: 0.2,
   base: 0.25,
-  enter: 0.35,
+  enter: 0.3,
+  /** Kept for the pure helpers (counters, bars) that tests describe; nothing on screen counts up any more. */
   count: 0.8,
-  bars: 0.7,
+  bars: 0.4,
   staggerStart: 0.05,
   staggerStep: 0.08,
   staggerMax: 0.7,

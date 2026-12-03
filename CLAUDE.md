@@ -23,12 +23,12 @@ Documentation : au début de chaque session, lis `docs/conception-resume.md`, pu
 - Ne jamais changer `STORAGE_KEY` (`dashboard-cours:v1`) ni l'adresse de production : les données vivent là.
 - Tout changement de forme des données = nouvelle `SCHEMA_VERSION` + étape dans `migrate` + test. Ne jamais supprimer une ancienne étape.
 - Un champ ajouté est optionnel ou reçoit une valeur par défaut ; une collection ajoutée démarre vide.
-- La refonte graphique (V2) ne touche ni au store, ni aux schémas, ni à `persist`.
+- Les refontes graphiques (V2, V3) ne touchent ni au store, ni aux schémas, ni à `persist`.
 - Le thème (clair / sombre) vit dans sa propre clé `dashboard-cours:theme`, hors du store et hors des exports. Ce n'est pas un changement de `STORAGE_KEY`.
 - `src/test/fixtures/v1-backup.json` est figé (« V1, ne pas modifier ») : `frozenBackup.test.ts` doit rester vert. S'il casse, corrige le code, jamais la sauvegarde.
 
 ## Stack (décidée, ne pas changer)
-React 18 + TypeScript + Vite · Tailwind CSS · framer-motion · lucide-react · Zustand (avec `persist`) · react-router en `HashRouter` · date-fns (locale `fr`) · zod · vite-plugin-pwa · Vitest · police Manrope (`@fontsource-variable/manrope`, fichier latin seul) · KaTeX (formules, chargé à la demande).
+React 18 + TypeScript + Vite · Tailwind CSS · framer-motion · lucide-react · Zustand (avec `persist`) · react-router en `HashRouter` · date-fns (locale `fr`) · zod · vite-plugin-pwa · Vitest · police Inter (`@fontsource-variable/inter`, fichier latin seul, V3) · KaTeX (formules, chargé à la demande).
 Pas de backend, pas de compte, pas d'appel réseau en v1. Les données restent dans le navigateur (localStorage via Zustand persist).
 
 ## Conventions
@@ -36,7 +36,7 @@ Pas de backend, pas de compte, pas d'appel réseau en v1. Les données restent d
 - La logique de calcul (planner, dates, scores) vit dans `src/lib` ou `src/features/planner` en fonctions PURES, testées avec Vitest. Les composants React n'ont pas de logique métier.
 - Dates stockées en chaîne locale `YYYY-MM-DD` et heures en `HH:mm` (jamais de `Date` sérialisée en UTC) pour éviter les bugs de fuseau. Fuseau Europe/Paris, semaine commençant le lundi, format 24 h.
 - Tous les tokens de design (couleurs, rayons, ombres) sont dans `tailwind.config` et `src/ui/tokens.ts`, afin de pouvoir refaire l'esthétique plus tard sans toucher aux écrans.
-- Deux thèmes (V2) : chaque couleur existe en clair et en sombre (`lightColors`, `darkColors`, variables CSS `--c-<nom>`) ; un écran se relit dans les deux. Couleur de matière affichée via `subjectDisplay` (`src/lib/color.ts`), jamais en dur. Animations : composants de `src/ui` (`Stagger`, `AnimatedNumber`, `AnimatedBars`…), `transform` et `opacity` seulement, survol réservé aux pointeurs précis.
+- **Design « Papier » (V3, voulu par Paulin) : lis `DESIGN.md` avant de toucher à un écran.** Noir et blanc crème, un seul accent (l'encre), aucune couleur par matière, aucun dégradé ni effet au survol, aucune animation gadget (seul l'accueil « Bonjour Paulin » est animé). Chaque couleur existe en clair et en sombre (`lightColors`, `darkColors`, variables CSS `--c-<nom>`) ; un écran se relit dans les deux. Thème Auto / Clair / Sombre (Auto par défaut). Page cachée `#/design` pour vérifier.
 - Markdown des fiches : rendu sans HTML brut (pas de `rehype-raw`). Formules LaTeX (`$…$`, `$$…$$`) rendues par KaTeX via `src/ui/MathTex.tsx` (`trust: false`), seule source de HTML injecté.
 
 ## Commandes

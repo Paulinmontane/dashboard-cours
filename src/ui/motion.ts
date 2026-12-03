@@ -42,33 +42,26 @@ export function shares(values: number[]): number[] {
   return total > 0 ? values.map((v) => Math.max(0, v) / total) : values.map(() => 0);
 }
 
-/** Page wrapper: short fade and slide, then its animated children in cascade. */
+/** The one transition of the site (DESIGN.md): 250 ms, soft curve, no bounce. */
+export const calmTransition = { duration: motionTokens.base, ease: motionTokens.easeOut };
+
+/** Page wrapper: a short fade when the screen changes, nothing else (no slide, no cascade). */
 export const pageVariants: Variants = {
-  hidden: { opacity: 0, y: 6 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.2,
-      ease: motionTokens.easeOut,
-      delayChildren: motionTokens.staggerStart,
-      staggerChildren: motionTokens.staggerStep,
-    },
-  },
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: motionTokens.fast, ease: motionTokens.easeOut } },
 };
 
-/** One block of a cascade (cards, sections): fade in and rise by 8 px. */
+/**
+ * One block of a page (cards, sections). The V3 design has no cascade: blocks are simply there with their
+ * page. The variants stay so that existing `variants={itemVariants}` keep working.
+ */
 export const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: { duration: motionTokens.enter, ease: motionTokens.easeOut } },
+  hidden: { opacity: 1 },
+  show: { opacity: 1 },
 };
 
-/** Same, with an explicit capped delay (for long lists rendered by index). */
+/** Same, for long lists rendered by index (no delay any more). */
 export const indexedItemVariants: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  show: (index: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: motionTokens.enter, ease: motionTokens.easeOut, delay: staggerDelay(index) },
-  }),
+  hidden: { opacity: 1 },
+  show: { opacity: 1 },
 };

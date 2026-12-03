@@ -1,15 +1,13 @@
-import { motion, type HTMLMotionProps } from 'framer-motion';
+import type { HTMLAttributes } from 'react';
 
-/** Text that "pops" in (scale and fade), again whenever its `popKey` changes: countdowns. */
-export function Pop({ popKey, ...rest }: HTMLMotionProps<'span'> & { popKey?: string | number }) {
-  return (
-    <motion.span
-      key={popKey}
-      initial={{ opacity: 0, scale: 0.6 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.1 }}
-      style={{ display: 'inline-block' }}
-      {...rest}
-    />
-  );
+type Props = HTMLAttributes<HTMLSpanElement> & {
+  /** Kept for compatibility: the text no longer pops in when it changes. */
+  popKey?: string | number;
+};
+
+/** Countdown text (J-4…). V3 design: it is simply written, in tabular figures. */
+export function Pop(props: Props) {
+  const rest: HTMLAttributes<HTMLSpanElement> = { ...props };
+  delete (rest as Props).popKey;
+  return <span {...rest} style={{ display: 'inline-block', ...props.style }} />;
 }

@@ -110,7 +110,7 @@ export function AuthScreen({ auth, onSignedIn, initialMode = 'login' }: Props) {
   }
 
   const link = (label: string, target: AuthMode) => (
-    <button key={label} type="button" className="text-sm font-semibold text-primary underline-offset-2 hover:underline" onClick={() => go(target)}>
+    <button key={label} type="button" className="text-sm font-medium text-text underline decoration-border-strong/50 underline-offset-4 hover:decoration-text" onClick={() => go(target)}>
       {label}
     </button>
   );
@@ -132,23 +132,23 @@ export function AuthScreen({ auth, onSignedIn, initialMode = 'login' }: Props) {
   const [title, subtitle] = TITLES[mode];
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="surface-card w-full max-w-sm rounded-card border border-border bg-surface p-6 shadow-pop">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-[0.8rem] bg-gradient-brand text-primary-foreground shadow-glow">
-            <GraduationCap size={20} strokeWidth={2.25} aria-hidden="true" />
-          </span>
-          <span className="text-sm font-semibold text-muted">Dashboard Cours</span>
-        </div>
-        <h1 className="text-2xl font-bold text-text">{title}</h1>
-        <p className="mt-1 text-sm text-muted">{subtitle}</p>
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <div className="mb-8 flex items-center gap-2.5">
+        <span className="flex size-8 items-center justify-center rounded-[0.6rem] bg-primary text-primary-foreground">
+          <GraduationCap size={17} strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        <span className="text-[0.9375rem] font-semibold tracking-tight text-brand">Dashboard Cours</span>
+      </div>
+      <div className="surface-card w-full max-w-sm rounded-card border border-border/70 bg-surface p-6 sm:p-8">
+        <h1 className="text-title text-brand">{title}</h1>
+        <p className="mt-1.5 text-sm text-muted">{subtitle}</p>
         {info && (
-          <p className="mt-3 rounded-control border border-success/30 bg-success-soft px-3 py-2 text-sm text-text" role="status">
+          <p className="mt-4 rounded-control bg-success-soft px-3 py-2.5 text-sm text-text" role="status">
             {info}
           </p>
         )}
         {!sent && (
-          <form className="mt-5 flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
+          <form className="mt-6 flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
             {mode !== 'new-password' && (
               <Field label="E-mail" htmlFor="auth-email">
                 <input id="auth-email" type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" autoCapitalize="off" placeholder="prenom@exemple.fr" required />
@@ -180,12 +180,12 @@ export function AuthScreen({ auth, onSignedIn, initialMode = 'login' }: Props) {
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={busy} className="w-full">
+            <Button type="submit" disabled={busy} className="mt-1 min-h-11 w-full">
               {busy ? 'Un instant…' : submitLabel[mode]}
             </Button>
           </form>
         )}
-        <div className="mt-5 flex flex-col items-start gap-2">{sent ? [link('Retour à la connexion', 'login')] : links[mode]}</div>
+        <div className="mt-6 flex flex-col items-start gap-2.5 border-t border-border/70 pt-5">{sent ? [link('Retour à la connexion', 'login')] : links[mode]}</div>
       </div>
     </main>
   );

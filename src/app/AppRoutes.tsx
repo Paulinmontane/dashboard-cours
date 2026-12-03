@@ -25,6 +25,8 @@ const CopyViewerPage = lazy(() => copyPages().then((module) => ({ default: modul
 // « Cycle et suivi » (P2-M10): loaded on demand, and only routed when the account turned it on.
 const TrackingPage = lazy(() => import('../features/tracking/TrackingPage').then((module) => ({ default: module.TrackingPage })));
 // Admin page (docs/supabase/004-admin.sql): loaded on demand, the server decides who may use it.
+// Hidden page of the design system (V3): never listed, opened by its address only.
+const DesignPage = lazy(() => import('../features/design/DesignPage').then((module) => ({ default: module.DesignPage })));
 const AdminPage = lazy(() => import('../features/admin/AdminPage').then((module) => ({ default: module.AdminPage })));
 const ClaudeConsentPage = lazy(() => import('../features/connector/ClaudeConsentPage').then((module) => ({ default: module.ClaudeConsentPage })));
 
@@ -65,6 +67,14 @@ export function AppRoutes() {
         <Route path="fiches/:ficheId" element={<FichePage />} />
         <Route path="import" element={<ImportPage />} />
         <Route path="parametres" element={<SettingsPage />} />
+        <Route
+          path="design"
+          element={
+            <Loading>
+              <DesignPage />
+            </Loading>
+          }
+        />
         <Route
           path="admin"
           element={

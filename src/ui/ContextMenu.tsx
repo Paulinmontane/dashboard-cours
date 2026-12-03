@@ -43,9 +43,9 @@ export function ContextMenu({ anchor, label, items, onClose }: Props) {
       onKeyDown={onKeyDown}
       className="fixed z-50 min-w-[210px] origin-top-left rounded-control border border-border bg-surface-raised p-1 shadow-pop"
       style={{ left: position.left, top: position.top }}
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.12, ease: 'easeOut' }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
     >
       {items.map(({ label: itemLabel, icon: Icon, danger, onSelect }) => (
         <button

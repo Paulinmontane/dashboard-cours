@@ -1,7 +1,5 @@
 import { type Key } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { barRatios, staggerDelay } from './motion';
-import { motionTokens } from './tokens';
+import { barRatios } from './motion';
 
 export type BarDatum = {
   /** Short label under (or beside) the bar, e.g. « Lun ». */
@@ -11,7 +9,7 @@ export type BarDatum = {
   valueLabel?: string;
   /** Longer label for the tooltip and screen readers, e.g. « Lundi 24 novembre ». */
   title?: string;
-  /** CSS color of this bar; the brand gradient by default. */
+  /** CSS color of this bar; the ink (single accent) by default. */
   color?: string;
   /** Highlights a bar (e.g. today). */
   highlight?: boolean;
@@ -24,7 +22,7 @@ type Props = {
   /** Scale maximum (e.g. 20 for grades); the largest value by default. */
   max?: number;
   orientation?: 'vertical' | 'horizontal';
-  /** Changing it plays the animation again (e.g. a « Rejouer » button or another week). */
+  /** Changing it redraws the chart (e.g. another week). */
   replayKey?: Key;
   /** Height of the plot area in px (vertical bars). */
   height?: number;
@@ -33,11 +31,9 @@ type Props = {
   className?: string;
 };
 
-// Brand gradient: blue at the base, violet, then a touch of red at the top (or the end).
-const BRAND_FILL =
-  'linear-gradient(0deg, rgb(var(--c-primary)) 0%, rgb(var(--c-primary-strong)) 70%, rgb(var(--c-accent-strong)) 100%)';
-const BRAND_FILL_H =
-  'linear-gradient(90deg, rgb(var(--c-primary)) 0%, rgb(var(--c-primary-strong)) 70%, rgb(var(--c-accent-strong)) 100%)';
+// Ink fill (the single accent) on a hairline track. A highlighted bar (today) is full ink, the others a little lighter.
+const INK = 'rgb(var(--c-primary))';
+const INK_SOFT = 'rgb(var(--c-primary) / 0.55)';
 
 /** Where a tooltip sits so it never leaves the chart: from the left edge, centered, or from the right edge. */
 const tooltipAlign = {
@@ -56,7 +52,7 @@ function Tooltip({ datum, align = 'center' }: { datum: BarDatum; align?: keyof t
   return (
     <span
       role="presentation"
-      className={`pointer-events-none absolute bottom-full z-10 mb-2 ${tooltipAlign[align]} w-max max-w-[min(15rem,70vw)] rounded-control border border-border bg-surface-raised px-2 py-1 text-caption text-text opacity-0 shadow-pop transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100`}
+      className={`pointer-events-none absolute bottom-full z-10 mb-2 ${tooltipAlign[align]} w-max max-w-[min(15rem,70vw)] rounded-control border border-border bg-surface-raised px-2 py-1 text-caption text-text opacity-0 shadow-pop group-hover:opacity-100 group-focus-visible:opacity-100`}
     >
       <span className="font-semibold">{datum.valueLabel ?? datum.value}</span>
       {datum.title && <span className="text-muted"> · {datum.title}</span>}
@@ -65,20 +61,16 @@ function Tooltip({ datum, align = 'center' }: { datum: BarDatum; align?: keyof t
 }
 
 /**
- * Bars that rise from their baseline in cascade, with a tooltip on hover and keyboard focus.
+ * Thin static bars in ink (V3 design: no gradient, no animation), with the value on hover and keyboard focus.
  * Used for the revision time of the week and for the charts of « Cycle et suivi » (P2-M10): two bars may share a label (two grades of the same day).
  */
 export function AnimatedBars({ data, label, max, orientation = 'vertical', replayKey, height = 140, dense = false, className = '' }: Props) {
-  const reduce = useReducedMotion();
   const ratios = barRatios(
     data.map((d) => d.value),
     max,
   );
-  const transition = (index: number) => ({
-    duration: motionTokens.bars,
-    ease: motionTokens.easeOut,
-    delay: staggerDelay(index) + 0.1,
-  });
+  const anyHighlight = data.some((d) => d.highlight);
+  const fillOf = (datum: BarDatum) => datum.color ?? (anyHighlight && !datum.highlight ? INK_SOFT : INK);
 
   if (orientation === 'horizontal') {
     return (
@@ -93,17 +85,11 @@ export function AnimatedBars({ data, label, max, orientation = 'vertical', repla
               className="group grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-3 rounded-control text-sm"
             >
               <span className="truncate text-muted">{datum.label}</span>
-              <span className="relative h-2.5 rounded-full bg-surface-sunken">
+              <span className="relative h-1.5 rounded-full bg-surface-sunken">
                 <Tooltip datum={datum} align="end" />
-                <motion.span
-                  className="absolute inset-y-0 left-0 rounded-full"
-                  style={{ width: `${percent}%`, background: datum.color ?? BRAND_FILL_H }}
-                  initial={reduce ? false : { clipPath: 'inset(0 100% 0 0 round 9999px)' }}
-                  animate={{ clipPath: 'inset(0 0% 0 0 round 9999px)' }}
-                  transition={transition(index)}
-                />
+                <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${percent}%`, background: fillOf(datum) }} />
               </span>
-              <span className="tabular-nums text-caption font-semibold text-text">{datum.valueLabel ?? datum.value}</span>
+              <span className="tabular-nums text-caption font-medium text-text">{datum.valueLabel ?? datum.value}</span>
             </li>
           );
         })}
@@ -124,17 +110,14 @@ export function AnimatedBars({ data, label, max, orientation = 'vertical', repla
           >
             <span className="relative flex w-full justify-center" style={{ height }}>
               <Tooltip datum={datum} align={alignOf(index, data.length)} />
-              <span className={`absolute inset-x-0 bottom-0 mx-auto h-full w-full max-w-[2.75rem] bg-surface-sunken/70 ${dense ? 'rounded-[0.2rem]' : 'rounded-[0.6rem]'}`} />
-              <motion.span
-                className={`absolute inset-x-0 bottom-0 mx-auto w-full max-w-[2.75rem] transition-opacity group-hover:opacity-90 ${dense ? 'rounded-[0.2rem]' : 'rounded-[0.6rem]'}`}
-                style={{ height: `${percent}%`, background: datum.color ?? BRAND_FILL }}
-                initial={reduce ? false : { clipPath: `inset(100% 0 0 0 round ${dense ? '0.2rem' : '0.6rem'})` }}
-                animate={{ clipPath: `inset(0% 0 0 0 round ${dense ? '0.2rem' : '0.6rem'})` }}
-                transition={transition(index)}
+              <span className={`absolute inset-x-0 bottom-0 mx-auto h-full w-full ${dense ? 'max-w-[0.75rem] rounded-[0.15rem]' : 'max-w-[1.5rem] rounded-[0.4rem]'} bg-surface-sunken`} />
+              <span
+                className={`absolute inset-x-0 bottom-0 mx-auto w-full ${dense ? 'max-w-[0.75rem] rounded-[0.15rem]' : 'max-w-[1.5rem] rounded-[0.4rem]'}`}
+                style={{ height: `${percent}%`, background: fillOf(datum) }}
               />
             </span>
             <span
-              className={`h-[1.1rem] whitespace-nowrap text-caption tabular-nums ${datum.highlight ? 'font-bold text-primary' : 'text-muted'}`}
+              className={`h-[1.1rem] whitespace-nowrap text-caption tabular-nums ${datum.highlight ? 'font-semibold text-text' : 'text-muted'}`}
               aria-hidden="true"
             >
               {datum.label}

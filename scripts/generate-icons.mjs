@@ -3,19 +3,17 @@
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-// Brand palette of the V2 (same as src/ui/tokens.ts and public/favicon.svg): indigo, blue → violet → red.
-const BG = [0x14, 0x1a, 0x3d]; // very dark indigo (brand)
-const PAGE = [0xf4, 0xf5, 0xfa]; // cool white
-const BLUE = [0x2f, 0x4f, 0xd8];
-const VIOLET = [0x6a, 0x3f, 0xd6];
-const RED = [0xc8, 0x23, 0x4e];
+// V3 palette (same as src/ui/tokens.ts and public/favicon.svg): ink and cream, no other color.
+const BG = [0x1f, 0x1d, 0x1a]; // ink
+const PAGE = [0xfa, 0xf8, 0xf5]; // cream paper
+const INK = [0x1f, 0x1d, 0x1a];
 
 // Shapes in a 64x64 design grid (same as public/favicon.svg).
 const page = { x: 14, y: 10, w: 36, h: 44, r: 5 };
 const bars = [
-  { x: 21, y: 20, w: 22, h: 5, r: 2.5, color: BLUE },
-  { x: 21, y: 30, w: 17, h: 5, r: 2.5, color: VIOLET },
-  { x: 21, y: 40, w: 11, h: 5, r: 2.5, color: RED },
+  { x: 21, y: 20, w: 22, h: 5, r: 2.5, color: INK },
+  { x: 21, y: 30, w: 17, h: 5, r: 2.5, color: INK },
+  { x: 21, y: 40, w: 11, h: 5, r: 2.5, color: INK },
 ];
 
 function inRoundedRect(px, py, { x, y, w, h, r }) {
