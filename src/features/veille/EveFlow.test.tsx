@@ -35,11 +35,22 @@ describe('evening screen of a DS', () => {
     withExam();
     renderAt('/');
     expect(screen.getByRole('heading', { name: 'Demain, DS de maths' })).toBeInTheDocument();
-    expect(screen.getByText(/8 h 00/)).toBeInTheDocument();
+    expect(screen.getByText('DS n°3 · 8 h 00')).toBeInTheDocument();
     expect(screen.getByText(/Rien de nouveau à apprendre ce soir/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Ch4 – Dérivation/ })).toBeInTheDocument();
     expect(screen.getByText(/^\d+ %$/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Prochains DS' })).toBeNull();
+  });
+
+  it('does not repeat a DS named like its title, and keeps its time', () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 18, 0));
+    resetStore({
+      subjects: [makeSubject({ id: 'philo', name: 'Philosophie' })],
+      deadlines: [makeDeadline({ id: 'ds-philo', subjectId: 'philo', title: 'DS de philosophie', date: '2026-12-04', startTime: '13:45' })],
+    });
+    renderAt('/');
+    expect(screen.getByRole('heading', { name: 'Demain, DS de philosophie' })).toBeInTheDocument();
+    expect(screen.getByText('À 13 h 45')).toBeInTheDocument();
   });
 
   it('is not shown at 16:59', () => {

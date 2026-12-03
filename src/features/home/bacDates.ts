@@ -14,10 +14,16 @@ function plural(days: number): string {
   return `${days} jour${days > 1 ? 's' : ''}`;
 }
 
-/** The upcoming deadline titled « grand oral » (case and accents ignored), soonest first, today included. */
+/**
+ * The upcoming deadline titled « grand oral » (case and accents ignored), soonest first, today included.
+ * A « Grand oral blanc » is a practice, not the real one: it is left out.
+ */
 export function grandOralDeadline(deadlines: readonly Deadline[], today: string): Deadline | undefined {
   return deadlines
-    .filter((d) => d.date >= today && normalizeText(d.title).includes('grand oral'))
+    .filter((d) => {
+      const title = normalizeText(d.title);
+      return d.date >= today && title.includes('grand oral') && !title.includes('blanc');
+    })
     .sort((a, b) => a.date.localeCompare(b.date))[0];
 }
 

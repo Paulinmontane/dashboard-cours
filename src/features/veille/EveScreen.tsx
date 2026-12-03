@@ -7,6 +7,7 @@ import type { Deadline } from '../../lib/schemas';
 import { DEADLINE_TYPE_LABELS } from '../deadlines/deadlines';
 import { chapterMemory, percent } from '../memory/memory';
 import { examProgram } from '../revisions/revisions';
+import { normalizeText } from '../command/commands';
 import { EVE_CHECKLIST, eveTitle, formatEveTime, readEveChecks, writeEveChecks } from './veille';
 
 function Checklist({ deadlineId }: { deadlineId: string }) {
@@ -41,15 +42,17 @@ function ExamEve({ deadline, today }: { deadline: Deadline; today: string }) {
   const program = examProgram(deadline, data, today);
   const chapterById = new Map(data.chapters.map((c) => [c.id, c]));
   const headingId = `veille-${deadline.id}`;
+  const heading = eveTitle(DEADLINE_TYPE_LABELS[deadline.type], subject?.name);
+  // « DS de philosophie » under « Demain, DS de philosophie » says nothing new: only the time is kept then.
+  const sameName = normalizeText(deadline.title) === normalizeText(heading.replace(/^Demain, /, ''));
+  const time = deadline.startTime ? formatEveTime(deadline.startTime) : undefined;
+  const details = sameName ? (time ? `À ${time}` : '') : [deadline.title, time].filter(Boolean).join(' · ');
   return (
     <Card aria-labelledby={headingId}>
       <h2 id={headingId} className="text-heading text-brand">
-        {eveTitle(DEADLINE_TYPE_LABELS[deadline.type], subject?.name)}
+        {heading}
       </h2>
-      <p className="mt-0.5 text-caption tabular-nums text-muted">
-        {deadline.title}
-        {deadline.startTime && ` · ${formatEveTime(deadline.startTime)}`}
-      </p>
+      {details && <p className="mt-0.5 text-caption tabular-nums text-muted">{details}</p>}
 
       <h3 className="mt-6 text-sm font-medium text-text">{program.unit === 'chapitre' ? 'Au programme' : 'Fiches à relire'}</h3>
       {program.needsProgram ? (
