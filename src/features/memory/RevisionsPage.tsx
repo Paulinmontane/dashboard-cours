@@ -1,121 +1,32 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
-import { BookOpen, ChevronDown, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
 import { Field } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
-import { ProgressBar } from '../../ui/ProgressBar';
 import { Segmented } from '../../ui/Segmented';
 import { inputClass } from '../../ui/styles';
-import { addDays, daysBetween, formatLongDate, formatShortDate, todayLocal } from '../../lib/dates';
+import { addDays, daysBetween, formatShortDate, todayLocal } from '../../lib/dates';
 import { newId } from '../../lib/ids';
 import { REVIEW_FEELS, REVIEW_KINDS, type Chapter, type Deadline, type ReviewFeel, type ReviewKind, type Subject } from '../../lib/schemas';
 import { subjectIcon } from '../../lib/subjectIcon';
 import { useAppStore } from '../../store/useAppStore';
 import { chapterLabel, createChapter, nextChapterNumber, sortChapters } from '../chapters/chapters';
-import { countdown } from '../deadlines/deadlines';
 import { countLabel } from '../revisions/revisions';
-import { FEEL_LABELS, KIND_LABELS, reviewHistory, withFicheDate, withLoggedReview, withoutReviewOn } from './journal';
-import { CHAPTER_STATUS_LABELS, chapterMemory, percent, subjectMemory, type ChapterMemory } from './memory';
+import { FEEL_LABELS, KIND_LABELS, withFicheDate, withLoggedReview } from './journal';
+import { CHAPTER_STATUS_LABELS, chapterMemory, dayWord, percent, subjectMemory, type ChapterMemory } from './memory';
 import { MEMORY_PARAMS } from './memoryParams';
 import { ReviewQuick } from './ReviewQuick';
+import { ChapterJournal, MemoryLine } from './ChapterMemoryParts';
 
 type Mode = 'revision' | 'fiche';
 const NEW_CHAPTER = '__nouveau__';
 /** « À apprendre » lists the chapters of the DS of the next three weeks never studied. */
 const TO_LEARN_DAYS = 21;
 const DUE_SHOWN = 8;
-
-function dayWord(date: string, today: string): string {
-  if (date === today) return 'aujourd’hui';
-  if (date === addDays(today, 1)) return 'demain';
-  return `le ${formatShortDate(date)}`;
-}
-
-/** One line about the memory of a chapter: today, at the DS, next revision. */
-function MemoryLine({ memory, name, today }: { memory: ChapterMemory; name: string; today: string }) {
-  if (memory.today === null) {
-    return memory.exam ? (
-      <p className="mt-1 text-caption text-warning">
-        À apprendre pour « {memory.exam.title} » · {countdown(memory.exam.date, today).label}
-      </p>
-    ) : null;
-  }
-  const value = percent(memory.today);
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption tabular-nums">
-      <span className="flex items-center gap-2">
-        <ProgressBar className="h-1 w-20 sm:w-28" value={memory.today} tone={memory.today < MEMORY_PARAMS.weakBelow ? 'warning' : 'primary'} label={`Mémoire de ${name}`} />
-        <span className={memory.today < MEMORY_PARAMS.weakBelow ? 'font-medium text-warning' : 'font-medium text-text'}>{value} %</span>
-      </span>
-      {memory.exam && memory.atExam !== null && (
-        <span className="text-muted">
-          au DS ({countdown(memory.exam.date, today).label}) : <span className="text-text">{percent(memory.atExam)} %</span>
-        </span>
-      )}
-      {memory.nextReview && (
-        <span className={memory.overdue ? 'text-warning' : 'text-muted'}>
-          à revoir {dayWord(memory.nextReview, today)}
-          {memory.overdue ? ' (en retard)' : ''}
-        </span>
-      )}
-      {memory.state?.estimate && <span className="text-muted">· estimation</span>}
-    </div>
-  );
-}
-
-function ChapterJournal({ chapter, today }: { chapter: Chapter; today: string }) {
-  const upsertChapter = useAppStore((s) => s.upsertChapter);
-  const history = reviewHistory(chapter);
-  return (
-    <div className="mt-3 rounded-control bg-surface-sunken/60 p-3 text-sm">
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Fiche faite le" htmlFor={`fiche-${chapter.id}`} className="w-44">
-          <input
-            id={`fiche-${chapter.id}`}
-            type="date"
-            max={today}
-            value={chapter.ficheDate ?? ''}
-            onChange={(e) => upsertChapter(withFicheDate(chapter, e.target.value || undefined))}
-            className={inputClass}
-          />
-        </Field>
-        <Link to={`/chapitres/${chapter.id}`} className="mb-2.5 ml-auto text-caption font-medium text-text underline decoration-border-strong underline-offset-4">
-          Ouvrir le chapitre
-        </Link>
-      </div>
-      {history.length === 0 ? (
-        <p className="mt-3 text-caption text-muted">Aucune révision notée.</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-border/70" aria-label={`Révisions de ${chapterLabel(chapter)}`}>
-          {history.map((entry) => (
-            <li key={entry.date} className="flex items-center gap-3 py-1.5">
-              <span className="min-w-0 flex-1 tabular-nums">
-                {formatLongDate(entry.date)}
-                <span className="text-muted">
-                  {' · '}
-                  {entry.noted ? FEEL_LABELS[entry.feel] : 'ressenti non noté'}
-                  {entry.kind ? ` · ${KIND_LABELS[entry.kind]}` : ''}
-                </span>
-              </span>
-              <Button
-                variant="ghost"
-                className="h-9 w-9 shrink-0 px-0"
-                onClick={() => upsertChapter(withoutReviewOn(chapter, entry.date))}
-                aria-label={`Supprimer la révision du ${formatLongDate(entry.date)}`}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 function ChapterRow({ chapter, memory, today, context }: { chapter: Chapter; memory: ChapterMemory; today: string; context?: string }) {
   const upsertChapter = useAppStore((s) => s.upsertChapter);
@@ -244,7 +155,7 @@ function EntryCard({ subjects, chapters, deadlines, today }: { subjects: Subject
           />
         </div>
 
-        <div role="group" aria-label="Matière" className="-mx-1 mt-5 flex flex-wrap gap-1.5">
+        <div role="group" aria-label="Matière" className="-mx-1 mt-5 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
           {subjects.map((subject) => {
             const Icon = subjectIcon(subject.name);
             const active = subject.id === subjectId;
@@ -258,7 +169,7 @@ function EntryCard({ subjects, chapters, deadlines, today }: { subjects: Subject
                   setChoice('');
                   setError(undefined);
                 }}
-                className={`fx-press inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-3 text-sm ${
+                className={`fx-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-sm ${
                   active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface text-text hover:border-border-strong'
                 }`}
               >

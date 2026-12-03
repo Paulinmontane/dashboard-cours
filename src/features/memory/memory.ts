@@ -4,7 +4,7 @@
 // The first study (or the day of the fiche when no revision was entered: « estimation ») starts S at 3 days;
 // each later revision multiplies S by 1.3 (dur), 2.2 (moyen) or 3 (facile). Settings in memoryParams.ts.
 import type { Chapter, Deadline, ReviewFeel } from '../../lib/schemas';
-import { addDays, daysBetween } from '../../lib/dates';
+import { addDays, daysBetween, formatShortDate } from '../../lib/dates';
 import { reviewDays } from '../revisions/revisions';
 import { MEMORY_PARAMS, type MemoryParams } from './memoryParams';
 
@@ -138,4 +138,11 @@ export function subjectMemory(chapters: readonly Chapter[], today: string, param
     total: chapters.length,
     weak: values.filter((r) => r < params.weakBelow).length,
   };
+}
+
+/** « aujourd’hui », « demain » or « le jeu. 10 déc. ». */
+export function dayWord(date: string, today: string): string {
+  if (date === today) return 'aujourd’hui';
+  if (date === addDays(today, 1)) return 'demain';
+  return `le ${formatShortDate(date)}`;
 }

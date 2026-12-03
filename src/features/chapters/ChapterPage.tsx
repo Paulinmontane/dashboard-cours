@@ -15,6 +15,7 @@ import { NewFicheForm } from '../fiches/NewFicheForm';
 import { ReviewToggle } from '../revisions/ReviewToggle';
 import { STATUS_LABELS, STATUS_TONES } from '../fiches/fiches';
 import { StatusPicker } from '../fiches/StatusPicker';
+import { ChapterMemoryCard } from '../memory/ChapterMemoryParts';
 import { ChapterMastery } from '../mastery/ChapterMastery';
 import { ChapterPractices } from '../mastery/ChapterPractices';
 import { ChapterEditor } from './ChapterEditor';
@@ -115,6 +116,7 @@ export function ChapterPage() {
         <ReviewToggle kind="chapter" item={chapter} />
       </Card>
 
+      <ChapterMemoryCard chapter={chapter} />
       <ChapterMastery chapter={chapter} subject={subject} />
       <ChapterPractices chapter={chapter} subject={subject} />
 

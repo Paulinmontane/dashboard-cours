@@ -48,7 +48,7 @@ export function AverageCurve({ subjects, items }: { subjects: readonly Subject[]
         <p className="mt-4 text-sm text-muted">Pas encore de note dans cette matière.</p>
       ) : (
         <>
-          <svg viewBox={`0 0 ${BOX.width} ${BOX.height}`} role="img" aria-label={summary} className="mt-4 h-auto w-full" fill="none">
+          <svg viewBox={`0 0 ${BOX.width} ${BOX.height}`} role="img" aria-label={summary} className="mt-4 h-auto w-full max-w-lg" fill="none">
             {AXIS.map((value) => {
               const y = BOX.top + (BOX.height - BOX.top - BOX.bottom) * (1 - value / 20);
               return (
