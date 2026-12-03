@@ -37,7 +37,7 @@ export function AdminLink() {
       </h2>
       <p className="mt-1 text-sm text-muted">
         Ton compte est administrateur.{' '}
-        <Link to="/admin" className="font-semibold text-primary underline-offset-2 hover:underline">
+        <Link to="/admin" className="font-medium text-primary underline-offset-4 hover:underline">
           Ouvrir la page Admin
         </Link>{' '}
         : comptes, ajout d’un compte, journal.

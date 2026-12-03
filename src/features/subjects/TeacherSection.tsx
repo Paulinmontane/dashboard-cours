@@ -151,7 +151,7 @@ export function TeacherSection({ subject, embedded = false }: { subject: Subject
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted">
-          <UserRound size={28} className="text-primary" aria-hidden="true" />
+          <UserRound size={28} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
           <p>Aucun profil pour ce prof.</p>
           <Button variant="secondary" onClick={startEditing}>
             Créer le profil

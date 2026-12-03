@@ -378,7 +378,7 @@ export function CopyViewerPage() {
               </p>
               {file.type === 'application/pdf' ? (
                 <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface p-4">
-                  <FileText size={28} className="text-primary" aria-hidden="true" />
+                  <FileText size={28} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">
                     {file.name} · {formatBytes(file.size)}
                   </span>
