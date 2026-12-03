@@ -6,7 +6,8 @@ const byPath = (to: string) => navItems.find((item) => item.to === to)!;
 describe('navigation', () => {
   it('keeps four entries in the phone bar (a lighter bar, V3) and the rest under « Plus »', () => {
     expect(navItems.filter((item) => item.inBottomBar)).toHaveLength(4);
-    expect(navItems.filter((item) => !item.inBottomBar).map((item) => item.label)).toEqual(['Matières', 'Moyennes', 'Importer', 'Paramètres']);
+    expect(navItems.filter((item) => !item.inBottomBar).map((item) => item.label)).toEqual(['Planning', 'Matières', 'Moyennes', 'Importer', 'Paramètres']);
+    expect(navItems.filter((item) => item.inBottomBar).map((item) => item.label)).toEqual(['Aujourd’hui', 'Agenda', 'Révisions', 'Échéances']);
   });
 
   it('finds the current section', () => {
@@ -26,7 +27,7 @@ describe('« Cycle et suivi » entry (P2-M10)', () => {
 
   it('is listed under « Plus », before « Importer », never in the bottom bar', () => {
     const items = navItemsFor({ cycleTracking: true });
-    expect(items.filter((item) => !item.inBottomBar).map((item) => item.label)).toEqual(['Matières', 'Moyennes', 'Cycle et suivi', 'Importer', 'Paramètres']);
+    expect(items.filter((item) => !item.inBottomBar).map((item) => item.label)).toEqual(['Planning', 'Matières', 'Moyennes', 'Cycle et suivi', 'Importer', 'Paramètres']);
     expect(CYCLE_NAV_ITEM.inBottomBar).toBeUndefined();
   });
 });

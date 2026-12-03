@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  Brain,
   CalendarClock,
   CalendarRange,
   ClipboardPaste,
@@ -28,7 +29,9 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { to: '/', label: "Aujourd’hui", icon: Home, end: true, inBottomBar: true },
   { to: '/agenda', label: 'Agenda', icon: CalendarRange, inBottomBar: true },
-  { to: '/planning', label: 'Planning', icon: ListChecks, inBottomBar: true },
+  // V3: the space where fiches and revisions are noted, one tap away on the phone.
+  { to: '/revisions', label: 'Révisions', icon: Brain, inBottomBar: true },
+  { to: '/planning', label: 'Planning', icon: ListChecks },
   { to: '/echeances', label: 'Échéances', icon: CalendarClock, inBottomBar: true },
   { to: '/matieres', label: 'Matières', icon: BookOpen, alsoActiveOn: ['/fiches/', '/chapitres/'] },
   { to: '/moyennes', label: 'Moyennes', icon: GraduationCap },

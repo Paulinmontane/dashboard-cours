@@ -4,6 +4,7 @@ import { Layout } from './Layout';
 import { HomePage } from './pages/HomePage';
 import { DeadlinesPage } from '../features/deadlines/DeadlinesPage';
 import { GradesPage } from '../features/grades/GradesPage';
+import { RevisionsPage } from '../features/memory/RevisionsPage';
 import { FichePage } from '../features/fiches/FichePage';
 import { ImportPage } from '../features/importer/ImportPage';
 import { PlanningPage } from '../features/planner/PlanningPage';
@@ -49,6 +50,7 @@ export function AppRoutes() {
         <Route path="matieres" element={<SubjectsPage />} />
         <Route path="matieres/:subjectId" element={<SubjectPage />} />
         <Route path="moyennes" element={<GradesPage />} />
+        <Route path="revisions" element={<RevisionsPage />} />
         <Route
           path="matieres/:subjectId/copies/nouvelle"
           element={
