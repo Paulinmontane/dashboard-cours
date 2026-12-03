@@ -416,7 +416,9 @@ export function applyImport(data: AppData, payload: ImportPayload, options: Appl
   if (payload.settings) {
     // Turning the private module on or off (P2-M10) is done in the app: settings that do not mention it keep it.
     const cycleTracking = payload.settings.cycleTracking ?? next.settings.cycleTracking;
-    next.settings = { ...payload.settings, ...(cycleTracking !== undefined ? { cycleTracking } : {}) };
+    // Same for the bac (P2-M27): private marks, never wiped by settings that do not mention them.
+    const bac = payload.settings.bac ?? next.settings.bac;
+    next.settings = { ...payload.settings, ...(cycleTracking !== undefined ? { cycleTracking } : {}), ...(bac !== undefined ? { bac } : {}) };
   }
   return next;
 }

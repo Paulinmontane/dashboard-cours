@@ -1,14 +1,16 @@
 import { type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '../../ui/PageHeader';
+import { BacPanel } from './BacPanel';
 import { CrossingsPanel } from './CrossingsPanel';
 import { GradesPanel } from './GradesPanel';
 import { ScreenPanel } from './ScreenPanel';
 import { SleepPanel } from './SleepPanel';
 
-type Tab = 'notes' | 'sommeil' | 'ecran' | 'croisements';
+type Tab = 'notes' | 'bac' | 'sommeil' | 'ecran' | 'croisements';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notes', label: 'Notes' },
+  { id: 'bac', label: 'Bac' },
   { id: 'sommeil', label: 'Sommeil' },
   { id: 'ecran', label: 'Écran' },
   { id: 'croisements', label: 'Croisements' },
@@ -19,7 +21,7 @@ function isTab(value: string | null): value is Tab {
 }
 
 /**
- * « Cycle et suivi » (P2-M10): grades and averages, sleep, screen time, and what they look like side by side.
+ * « Cycle et suivi » (P2-M10): grades and averages, the bac (P2-M27), sleep, screen time, and what they look like side by side.
  * Private module: routed only when the account turned it on (Paramètres). The tab is kept in the address.
  */
 export function TrackingPage() {
@@ -43,11 +45,11 @@ export function TrackingPage() {
 
   return (
     <>
-      <PageHeader title="Cycle et suivi" subtitle="Tes notes et moyennes, ton sommeil et ton temps d’écran. Visible seulement sur ton compte." />
+      <PageHeader title="Cycle et suivi" subtitle="Tes notes, moyennes et ta note du bac, ton sommeil et ton temps d’écran. Visible seulement sur ton compte." />
       <div
         role="tablist"
         aria-label="Cycle et suivi"
-        className="mb-5 grid grid-cols-4 rounded-control border border-border bg-surface-sunken p-1"
+        className="mb-5 grid grid-cols-5 rounded-control border border-border bg-surface-sunken p-1"
         onKeyDown={onKeyDown}
       >
         {TABS.map(({ id, label }) => (
@@ -70,6 +72,7 @@ export function TrackingPage() {
       </div>
       <div id="tracking-panel" role="tabpanel" aria-labelledby={`tracking-tab-${tab}`} className="flex flex-col gap-5">
         {tab === 'notes' && <GradesPanel />}
+        {tab === 'bac' && <BacPanel />}
         {tab === 'sommeil' && <SleepPanel />}
         {tab === 'ecran' && <ScreenPanel />}
         {tab === 'croisements' && <CrossingsPanel />}
