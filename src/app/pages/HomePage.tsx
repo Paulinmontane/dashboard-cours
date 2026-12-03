@@ -12,7 +12,9 @@ import { capitalizeFirst } from '../../lib/text';
 import { pickData, useAppStore } from '../../store/useAppStore';
 import { countdown, splitDeadlines } from '../../features/deadlines/deadlines';
 import { HomeworkCard } from '../../features/agenda/HomeworkCard';
-import { subjectProgress, weekDots, type DayDot } from '../../features/home/home';
+import { subjectMemories, weekDots, type DayDot } from '../../features/home/home';
+import { percent } from '../../features/memory/memory';
+import { MEMORY_PARAMS } from '../../features/memory/memoryParams';
 import { RevisionRow } from '../../features/revisions/RevisionRow';
 import { EXAM_TYPES, examProgram, nextExams, todayRevisions } from '../../features/revisions/revisions';
 import { CoachCard } from '../../features/importer/CoachCard';
@@ -297,28 +299,32 @@ function WeekCard({ today }: { today: string }) {
   );
 }
 
-function SubjectsCard() {
-  const data = useAppStore(useShallow((s) => ({ subjects: s.subjects, fiches: s.fiches, chapters: s.chapters })));
-  const progress = subjectProgress(data);
+function SubjectsCard({ today }: { today: string }) {
+  const data = useAppStore(useShallow((s) => ({ subjects: s.subjects, chapters: s.chapters })));
+  const lines = subjectMemories(data, today);
   return (
     <Card aria-labelledby="subjects-bars-title">
-      <CardHeader id="subjects-bars-title" title="Matières" detail="Fiches et chapitres maîtrisés" link={<CardLink to="/matieres">Tout voir</CardLink>} />
-      {progress.length === 0 ? (
-        <p className="mt-4 text-sm text-muted">Ajoute des fiches ou des chapitres pour suivre chaque matière.</p>
+      <CardHeader id="subjects-bars-title" title="Matières" detail="Mémoire estimée aujourd’hui" link={<CardLink to="/revisions">Révisions</CardLink>} />
+      {lines.length === 0 ? (
+        <p className="mt-4 text-sm text-muted">Note tes fiches et tes révisions : la mémoire de chaque matière s’affichera ici.</p>
       ) : (
         <ul className="mt-4 flex flex-col gap-3.5">
-          {progress.slice(0, SUBJECTS_SHOWN).map(({ subject, mastered, total, ratio }) => {
+          {lines.slice(0, SUBJECTS_SHOWN).map(({ subject, average, studied, weak }) => {
             const Icon = subjectIcon(subject.name);
+            const value = average ?? 0;
+            const low = value < MEMORY_PARAMS.weakBelow;
             return (
               <li key={subject.id}>
                 <div className="flex items-center gap-2 text-sm">
                   <Icon size={15} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-text">{subject.name}</span>
                   <span className="shrink-0 text-caption tabular-nums text-muted">
-                    {mastered}/{total}
+                    {weak > 0 ? `${weak} à revoir · ` : ''}
+                    {studied} ch.
                   </span>
+                  <span className={`w-10 shrink-0 text-right text-sm font-medium tabular-nums ${low ? 'text-warning' : 'text-text'}`}>{percent(value)} %</span>
                 </div>
-                <ProgressBar className="mt-1.5 h-1" value={ratio} label={`${subject.name} : ${mastered} sur ${total} maîtrisés`} />
+                <ProgressBar className="mt-1.5 h-1" value={value} tone={low ? 'warning' : 'primary'} label={`Mémoire en ${subject.name} : ${percent(value)} %`} />
               </li>
             );
           })}
@@ -349,7 +355,7 @@ export function HomePage() {
         <TodayCard today={today} />
         <NextExamsCard today={today} />
         <WeekCard today={today} />
-        <SubjectsCard />
+        <SubjectsCard today={today} />
       </div>
 
       {/* Below the first view: the timer, the homework and the time spent. */}

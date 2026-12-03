@@ -56,7 +56,8 @@ export type MergeResult = {
 /** Lists of ids, labels or days merged as sets (a check on one device and an uncheck on another both count): an addition on one side and a removal on the other both count. */
 const SET_FIELDS: Partial<Record<MergeScope, readonly string[]>> = {
   fiches: ['tags', 'reviewedOn'],
-  chapters: ['reviewedOn'],
+  // V3: the revisions of a chapter noted on two devices are all kept (one per day, read by `reviewFeelOn`).
+  chapters: ['reviewedOn', 'reviewLog'],
   deadlines: ['ficheIds', 'chapterIds'],
   // P2-M23: two devices adding a photo each to the same copy keep both; a file removed on one side goes.
   copies: ['files', 'chapterIds'],

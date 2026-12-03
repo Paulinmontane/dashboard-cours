@@ -2,10 +2,14 @@ import { Link } from 'react-router';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '../../ui/Badge';
 import { subjectIcon } from '../../lib/subjectIcon';
-import type { Subject } from '../../lib/schemas';
+import { REVIEW_FEELS, type Chapter, type Deadline, type Subject } from '../../lib/schemas';
 import { useAppStore } from '../../store/useAppStore';
 import { chapterLevelById, levelBadge } from '../mastery/mastery';
 import { STATUS_LABELS, STATUS_TONES } from '../fiches/fiches';
+import { todayLocal } from '../../lib/dates';
+import { FEEL_LABELS, withLoggedReview } from '../memory/journal';
+import { chapterMemory, percent } from '../memory/memory';
+import { MEMORY_PARAMS } from '../memory/memoryParams';
 import { countLabel, type RevisionUnit } from './revisions';
 
 type Props = {
@@ -52,7 +56,50 @@ export function RevisionRow({ unit, subject, context, onToggle }: Props) {
           <span>{countLabel(unit.count, unit.kind === 'fiche')}</span>
         </p>
         {context && <p className="mt-0.5 text-caption text-muted">{context}</p>}
+        {unit.kind === 'chapter' && <ChapterMemoryLine chapterId={unit.id} reviewedToday={unit.reviewedToday} title={unit.title} />}
       </div>
     </li>
+  );
+}
+
+const NO_DEADLINES: Deadline[] = [];
+
+/**
+ * Under a chapter (V3): its estimated memory and, once checked today, how the revision felt in one tap
+ * (a day checked without a feeling counts as « moyen »).
+ */
+function ChapterMemoryLine({ chapterId, reviewedToday, title }: { chapterId: string; reviewedToday: boolean; title: string }) {
+  const chapter: Chapter | undefined = useAppStore((s) => s.chapters.find((c) => c.id === chapterId));
+  const deadlines = useAppStore((s) => s.deadlines ?? NO_DEADLINES);
+  const upsertChapter = useAppStore((s) => s.upsertChapter);
+  if (!chapter) return null;
+  const today = todayLocal();
+  const memory = chapterMemory(chapter, deadlines, today);
+  const noted = chapter.reviewLog?.find((e) => e.date === today)?.feel;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-caption tabular-nums">
+      {memory.today !== null && !reviewedToday && (
+        <span className={memory.today < MEMORY_PARAMS.weakBelow ? 'text-warning' : 'text-muted'}>
+          mémoire {percent(memory.today)} %{memory.atExam !== null ? ` · ${percent(memory.atExam)} % au DS` : ''}
+        </span>
+      )}
+      {memory.today === null && !reviewedToday && <span className="text-muted">à apprendre</span>}
+      {reviewedToday && (
+        <span role="group" aria-label={`Ressenti : ${title}`} className="inline-flex items-center gap-1">
+          <span className="mr-1 text-muted">Ressenti</span>
+          {REVIEW_FEELS.map((feel) => (
+            <button
+              key={feel}
+              type="button"
+              aria-pressed={noted === feel}
+              onClick={() => upsertChapter(withLoggedReview(chapter, { date: today, feel }))}
+              className={`min-h-8 rounded-pill border px-2.5 ${noted === feel ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface text-text hover:border-border-strong'}`}
+            >
+              {FEEL_LABELS[feel]}
+            </button>
+          ))}
+        </span>
+      )}
+    </div>
   );
 }

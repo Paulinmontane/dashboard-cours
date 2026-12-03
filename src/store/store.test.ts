@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS } from '../lib/schemas';
+import { chapterSchema, DEFAULT_SETTINGS } from '../lib/schemas';
 import { makeChapter, makeCopy, makeData, makeDeadline, makeFiche, makeSession, makeStudentProfile, makeSubject, makeTeacher } from '../test/fixtures';
 import { createEmptyData } from './data';
 import { reviewCount } from '../features/revisions/revisions';
@@ -31,7 +31,7 @@ describe('migrate', () => {
   });
 
   it('migrates version 1 data to the current version without losing anything', () => {
-    expect(SCHEMA_VERSION).toBe(15);
+    expect(SCHEMA_VERSION).toBe(16);
     const v1 = {
       subjects: [makeSubject()],
       fiches: [makeFiche()],
@@ -142,7 +142,7 @@ describe('migrate', () => {
     expect(result.fiches).toEqual(v10.fiches);
     expect(result.studySessions).toEqual(v10.studySessions);
     expect(result.studySessions[0]).not.toHaveProperty('level');
-    expect(SCHEMA_VERSION).toBe(15);
+    expect(SCHEMA_VERSION).toBe(16);
   });
 
   it('keeps the kind, the level and the practice rating of version 11 data', () => {
@@ -166,7 +166,7 @@ describe('migrate', () => {
     ];
     const result = migrate({ deadlines, settings: { ...DEFAULT_SETTINGS } }, 11);
     expect(result.deadlines).toEqual(deadlines);
-    expect(SCHEMA_VERSION).toBe(15);
+    expect(SCHEMA_VERSION).toBe(16);
   });
 
   it('migrates version 12 data to version 13: profiles and copies start empty, nothing else changes', () => {
@@ -465,5 +465,30 @@ describe('useAppStore', () => {
   it('exposes plain data through pickData', () => {
     useAppStore.getState().upsertFiche(makeFiche());
     expect(pickData(useAppStore.getState()).fiches).toHaveLength(1);
+  });
+});
+
+describe('migration to version 16', () => {
+  it('keeps version 15 chapters exactly as they were: no fiche date and no feeling invented', () => {
+    const chapters = [makeChapter({ reviewedOn: ['2026-11-25'], lastReviewedAt: '2026-11-25', level: 2 })];
+    const result = migrate({ chapters }, 15);
+    expect(result.chapters).toEqual(chapters);
+    expect(result.chapters[0]).not.toHaveProperty('reviewLog');
+    expect(result.chapters[0]).not.toHaveProperty('ficheDate');
+    expect(SCHEMA_VERSION).toBe(16);
+  });
+
+  it('keeps the fiche date and the journal of revisions of version 16 data', () => {
+    const chapters = [
+      makeChapter({ ficheDate: '2026-11-25', reviewedOn: ['2026-12-03'], lastReviewedAt: '2026-12-03', reviewLog: [{ date: '2026-12-03', feel: 'moyen', kind: 'exercices' }] }),
+    ];
+    expect(chapterSchema.safeParse(chapters[0]).success).toBe(true);
+    expect(migrate({ chapters }, 16).chapters).toEqual(chapters);
+  });
+
+  it('forgets how a day felt when that day is unchecked', () => {
+    const chapter = makeChapter({ reviewedOn: ['2026-12-03'], lastReviewedAt: '2026-12-03', reviewLog: [{ date: '2026-12-03', feel: 'dur' }] });
+    const data = ops.setReviewed(makeData({ chapters: [chapter] }), { kind: 'chapter', id: chapter.id }, false, '2026-12-03');
+    expect(data.chapters[0]).toEqual(makeChapter());
   });
 });

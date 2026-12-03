@@ -78,6 +78,8 @@ const FIELD_LABELS: Record<string, string> = {
   referenceEvenWeek: 'Semaine paire de référence',
   parityByWeekNumber: 'Suivre le numéro de semaine',
   lastReviewedAt: 'Révisée le',
+  ficheDate: 'Fiche faite le',
+  reviewLog: 'Journal de révision',
   level: 'Niveau',
   strengths: 'Points forts',
   weaknesses: 'Points faibles',

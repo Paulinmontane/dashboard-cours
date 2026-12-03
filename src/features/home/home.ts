@@ -1,8 +1,9 @@
 // Figures of the main view (V3, Paulin's mock-up): « Cette semaine » (one dot per day) and « Matières »
-// (thin bars). Pure functions, computed from the existing data only (nothing stored).
+// (thin memory bars). Pure functions, computed from the existing data only (nothing stored).
 import type { Chapter, Deadline, Fiche, StudySession, Subject } from '../../lib/schemas';
 import { addDays, startOfWeek } from '../../lib/dates';
 import { EXAM_TYPES, reviewDays } from '../revisions/revisions';
+import { subjectMemory, type SubjectMemory } from '../memory/memory';
 
 export const WEEK_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'] as const;
 
@@ -54,18 +55,14 @@ export function weekDots(
   };
 }
 
-export type SubjectProgress = { subject: Subject; mastered: number; total: number; ratio: number };
+export type SubjectMemoryLine = SubjectMemory & { subject: Subject };
 
 /**
- * Progress of each subject: its fiches and chapters marked « maîtrisé », out of all of them. Subjects without
- * any fiche or chapter are left out. In the order of the subjects.
+ * Memory bars of the main view (V3): the mean estimated memory of each subject over its chapters studied.
+ * Subjects without any chapter studied are left out. In the order of the subjects.
  */
-export function subjectProgress(data: { subjects: readonly Subject[]; fiches: readonly Fiche[]; chapters: readonly Chapter[] }): SubjectProgress[] {
+export function subjectMemories(data: { subjects: readonly Subject[]; chapters: readonly Chapter[] }, today: string): SubjectMemoryLine[] {
   return data.subjects
-    .map((subject) => {
-      const units = [...data.fiches, ...data.chapters].filter((u) => u.subjectId === subject.id);
-      const mastered = units.filter((u) => u.status === 'maitrise').length;
-      return { subject, mastered, total: units.length, ratio: units.length > 0 ? mastered / units.length : 0 };
-    })
-    .filter((p) => p.total > 0);
+    .map((subject) => ({ subject, ...subjectMemory(data.chapters.filter((c) => c.subjectId === subject.id), today) }))
+    .filter((line) => line.studied > 0);
 }

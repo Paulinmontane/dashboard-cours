@@ -290,6 +290,25 @@ describe('mergeData — fields with their own rule', () => {
     expect(result.merged.fiches[0]).toMatchObject({ reviewedOn: ['2026-11-30'], title: 'Asie (renommée)' });
   });
 
+  it('keeps the revisions noted on the phone and on the computer, with their feelings (V3 journal)', () => {
+    const chapter = makeChapter({ id: 'ch-1' });
+    const start = makeData({ subjects: [makeSubject()], chapters: [chapter] });
+    const phone = { ...start, chapters: [{ ...chapter, reviewedOn: ['2026-11-25'], lastReviewedAt: '2026-11-25', reviewLog: [{ date: '2026-11-25', feel: 'dur' as const }] }] };
+    const computer = { ...start, chapters: [{ ...chapter, ficheDate: '2026-11-20', reviewedOn: ['2026-12-03'], lastReviewedAt: '2026-12-03', reviewLog: [{ date: '2026-12-03', feel: 'facile' as const }] }] };
+    const result = mergeData(start, phone, computer);
+    expect(result.conflicts).toEqual([]);
+    expect(result.merged.chapters[0]).toMatchObject({
+      ficheDate: '2026-11-20',
+      reviewedOn: ['2026-11-25', '2026-12-03'],
+      lastReviewedAt: '2026-12-03',
+      reviewLog: [
+        { date: '2026-11-25', feel: 'dur' },
+        { date: '2026-12-03', feel: 'facile' },
+      ],
+    });
+    valid(result.merged);
+  });
+
   it('lets an uncheck on one device reach the other (a plain maximum would undo it)', () => {
     const checked = edit(base, 'f1', { reviewedOn: ['2026-11-29', '2026-11-30'], lastReviewedAt: '2026-11-30' });
     const local = edit(checked, 'f1', { reviewedOn: ['2026-11-29'], lastReviewedAt: '2026-11-29' });

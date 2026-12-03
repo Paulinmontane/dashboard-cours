@@ -59,6 +59,20 @@ export const teacherProfileSchema = z.strictObject({
 export const FICHE_STATUSES = ['a_revoir', 'moyen', 'maitrise'] as const;
 export const ficheStatusSchema = z.enum(FICHE_STATUSES);
 
+/** How a revision felt (V3, refonte de Paulin): it sets how fast the estimated memory of the chapter fades. */
+export const REVIEW_FEELS = ['facile', 'moyen', 'dur'] as const;
+export const reviewFeelSchema = z.enum(REVIEW_FEELS);
+/** What the revision was, optional. */
+export const REVIEW_KINDS = ['relu', 'exercices', 'ds_blanc'] as const;
+export const reviewKindSchema = z.enum(REVIEW_KINDS);
+
+/** One revision of a chapter: its day, how it felt and, optionally, what it was. One per day at most. */
+export const reviewEntrySchema = z.strictObject({
+  date: dateSchema,
+  feel: reviewFeelSchema,
+  kind: reviewKindSchema.optional(),
+});
+
 /** A chapter: the complete course of one part of the program, with its own mastery status (V2.1). */
 export const chapterSchema = z.strictObject({
   id: idSchema,
@@ -76,6 +90,10 @@ export const chapterSchema = z.strictObject({
   reviewedOn: z.array(dateSchema).optional(),
   /** Mastery level 0 to 4 entered by hand (P2-M19). The derived level 1 of a scientific subject is never stored. */
   level: levelSchema.optional(),
+  /** Day the revision sheet (« fiche ») of the chapter was made (V3): « fiche faite le … ». */
+  ficheDate: dateSchema.optional(),
+  /** How each revision felt (V3), one entry per day of `reviewedOn` at most: it drives the estimated memory. */
+  reviewLog: z.array(reviewEntrySchema).optional(),
 });
 
 export const ficheSchema = z.strictObject({
@@ -498,6 +516,9 @@ export type TeacherProfile = z.infer<typeof teacherProfileSchema>;
 export type FicheStatus = z.infer<typeof ficheStatusSchema>;
 export type Fiche = z.infer<typeof ficheSchema>;
 export type Chapter = z.infer<typeof chapterSchema>;
+export type ReviewFeel = z.infer<typeof reviewFeelSchema>;
+export type ReviewKind = z.infer<typeof reviewKindSchema>;
+export type ReviewEntry = z.infer<typeof reviewEntrySchema>;
 export type DeadlineType = z.infer<typeof deadlineTypeSchema>;
 export type Weight = z.infer<typeof weightSchema>;
 export type Deadline = z.infer<typeof deadlineSchema>;

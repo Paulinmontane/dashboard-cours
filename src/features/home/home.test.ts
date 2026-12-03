@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeChapter, makeDeadline, makeFiche, makeSession, makeSubject } from '../../test/fixtures';
-import { subjectProgress, weekDots } from './home';
+import { subjectMemories, weekDots } from './home';
 
 describe('main view figures', () => {
   const today = '2026-12-03'; // Thursday
@@ -34,23 +34,28 @@ describe('main view figures', () => {
     expect(week.minutes).toBe(45);
   });
 
-  it('measures each subject by its fiches and chapters mastered, leaving out empty subjects', () => {
+  it('gives the mean memory of each subject over its chapters studied, leaving out subjects never studied', () => {
     const maths = makeSubject({ id: 'maths', name: 'Maths' });
     const philo = makeSubject({ id: 'philo', name: 'Philosophie' });
     const empty = makeSubject({ id: 'vide', name: 'Vide' });
-    const progress = subjectProgress({
-      subjects: [maths, empty, philo],
-      fiches: [
-        makeFiche({ id: 'f1', subjectId: 'maths', status: 'maitrise' }),
-        makeFiche({ id: 'f2', subjectId: 'maths', status: 'moyen' }),
-        makeFiche({ id: 'f3', subjectId: 'philo', status: 'a_revoir' }),
-      ],
-      chapters: [makeChapter({ id: 'c1', subjectId: 'maths', status: 'maitrise' })],
-    });
-    expect(progress.map((p) => [p.subject.name, p.mastered, p.total])).toEqual([
-      ['Maths', 2, 3],
-      ['Philosophie', 0, 1],
+    const lines = subjectMemories(
+      {
+        subjects: [maths, empty, philo],
+        chapters: [
+          makeChapter({ id: 'c1', subjectId: 'maths', reviewedOn: [today] }),
+          makeChapter({ id: 'c2', subjectId: 'maths', reviewedOn: ['2026-11-25'] }),
+          makeChapter({ id: 'c3', subjectId: 'maths' }),
+          makeChapter({ id: 'c4', subjectId: 'philo', ficheDate: '2026-11-01' }),
+          makeChapter({ id: 'c5', subjectId: 'vide' }),
+        ],
+      },
+      today,
+    );
+    expect(lines.map((l) => [l.subject.name, l.studied, l.total, l.weak])).toEqual([
+      ['Maths', 2, 3, 0],
+      ['Philosophie', 1, 1, 1],
     ]);
-    expect(progress[0].ratio).toBeCloseTo(2 / 3);
+    // 25 November, S = 3: about 74 % on 3 December; today: 100 %.
+    expect(lines[0].average).toBeCloseTo((1 + 0.9 ** (8 / 3)) / 2, 10);
   });
 });

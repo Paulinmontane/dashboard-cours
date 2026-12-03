@@ -137,6 +137,15 @@ describe('today screen', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ch1 – Asie : révisé aujourd’hui' }));
     expect(useAppStore.getState().chapters[0]).toMatchObject({ lastReviewedAt: today, reviewedOn: ['2026-11-01', '2026-11-10', today] });
     expect(screen.getByText('révisé 3 fois')).toBeInTheDocument();
+
+    // How it felt, in one tap, right in the line.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Ressenti : Ch1 – Asie' })).getByRole('button', { name: 'Facile' }));
+    expect(useAppStore.getState().chapters[0].reviewLog).toEqual([{ date: today, feel: 'facile' }]);
+    expect(within(screen.getByRole('group', { name: 'Ressenti : Ch1 – Asie' })).getByRole('button', { name: 'Facile' })).toHaveAttribute('aria-pressed', 'true');
+    // Unchecking forgets the day and its feeling.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ch1 – Asie : révisé aujourd’hui' }));
+    expect(useAppStore.getState().chapters[0]).not.toHaveProperty('reviewLog');
+    expect(screen.getByText(/mémoire \d+ %/)).toBeInTheDocument();
   });
 
   it('shows 3 things to revise at most, and points to the Planning for the rest', () => {
@@ -162,11 +171,19 @@ describe('today screen', () => {
     expect(within(week).getAllByRole('listitem').filter((li) => /1 révision/.test(li.getAttribute('aria-label') ?? ''))).toHaveLength(1);
   });
 
-  it('draws a thin bar per subject', () => {
-    withProgram();
+  it('draws a thin memory bar per subject studied, orange under 60 %', () => {
+    resetStore({
+      subjects: [makeSubject(), makeSubject({ id: 'philo', name: 'Philosophie' })],
+      chapters: [
+        makeChapter({ id: 'a', reviewedOn: [today] }),
+        makeChapter({ id: 'b', subjectId: 'philo', reviewedOn: [addDays(today, -30)] }),
+      ],
+    });
     renderHome();
     const subjects = screen.getByRole('region', { name: 'Matières' });
-    expect(within(subjects).getByRole('progressbar', { name: 'Histoire : 0 sur 3 maîtrisés' })).toHaveAttribute('aria-valuenow', '0');
+    expect(within(subjects).getByRole('progressbar', { name: 'Mémoire en Histoire : 100 %' })).toHaveAttribute('aria-valuenow', '100');
+    const philo = within(subjects).getByRole('progressbar', { name: /Mémoire en Philosophie/ });
+    expect(philo.firstElementChild).toHaveClass('bg-warning');
   });
 
   it('shows no planner leftovers even when old sessions and plan data exist', () => {

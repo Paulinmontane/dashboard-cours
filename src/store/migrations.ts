@@ -4,7 +4,7 @@ import { COLLECTION_KEYS, createEmptyData, type AppData, type PlanMeta } from '.
  * Bump when the persisted shape changes, and add a step in {@link migrate} with a test.
  * Never remove an old step: data saved by any earlier version must still load (conception §5.5).
  */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 /** NEVER CHANGE: the user's data lives under this key at the production address. */
 export const STORAGE_KEY = 'dashboard-cours:v1';
@@ -90,7 +90,13 @@ export function migrate(persisted: unknown, fromVersion: number): PersistedState
   if (fromVersion < 15) {
     // Nothing to do: the bac starts unset.
   }
-  // Future steps go here, e.g. `if (fromVersion < 16) { ... }`.
+  // Version 15 -> 16 (V3, refonte de Paulin): optional `Chapter.ficheDate` (day the revision sheet was made) and
+  // `Chapter.reviewLog` (how each revision felt, for the estimated memory). Absent = no fiche date, and the days
+  // already checked count as « moyen »: nothing to transform, nothing invented.
+  if (fromVersion < 16) {
+    // Nothing to do: older chapters keep exactly what they had.
+  }
+  // Future steps go here, e.g. `if (fromVersion < 17) { ... }`.
   void fromVersion;
 
   for (const key of COLLECTION_KEYS) {
