@@ -1,6 +1,5 @@
 import { CalendarDays } from 'lucide-react';
 import { EmptyState } from '../../ui/EmptyState';
-import { NoResultsArt } from '../../ui/illustrations';
 import { addDays } from '../../lib/dates';
 import { capitalizeFirst } from '../../lib/text';
 import { formatLongDate } from '../../lib/dates';
@@ -26,17 +25,16 @@ export function ListView({ days, today, onOpenEntry }: Props) {
     return (
       <EmptyState
         icon={CalendarDays}
-        art={<NoResultsArt className="h-28 w-auto" />}
         title="Rien de prévu"
         text="Aucun élément sur cette période avec les filtres choisis."
       />
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {days.map(({ date, entries }) => (
         <section key={date} aria-label={dayHeading(date, today)}>
-          <h2 className={`mb-2 text-sm font-bold ${date === today ? 'text-primary' : 'text-brand'}`}>{dayHeading(date, today)}</h2>
+          <h2 className={`mb-2 text-sm ${date === today ? 'font-semibold text-text' : 'font-medium text-muted'}`}>{dayHeading(date, today)}</h2>
           <ul className="flex flex-col gap-1">
             {entries.map((entry) => (
               <li key={entry.key}>
