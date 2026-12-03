@@ -4,9 +4,8 @@ import { Pause, Play, Plus, Square } from 'lucide-react';
 import { AnimatedRing } from '../../ui/AnimatedRing';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
-import { STUDY_TYPES, type Subject } from '../../lib/schemas';
+import { subjectIcon } from '../../lib/subjectIcon';
+import { STUDY_TYPES } from '../../lib/schemas';
 import { useAppStore } from '../../store/useAppStore';
 import { sortSubjects } from '../subjects/subjects';
 import { SessionDialog } from './SessionDialog';
@@ -20,11 +19,6 @@ import { useStopTimer } from './useStopTimer';
 /** One turn of the ring: a visual landmark only, the timer never stops on its own. */
 const RING_LAP_MS = 25 * 60_000;
 
-function SubjectDot({ subject }: { subject?: Subject }) {
-  const theme = useTheme();
-  return <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: subjectDisplay(subject?.color, theme).color }} aria-hidden="true" />;
-}
-
 function RunningTimer({ timer }: { timer: TimerState }) {
   const data = useAppStore(useShallow((s) => ({ subjects: s.subjects, fiches: s.fiches, chapters: s.chapters })));
   const running = isRunning(timer);
@@ -34,20 +28,21 @@ function RunningTimer({ timer }: { timer: TimerState }) {
   const subject = data.subjects.find((s) => s.id === timer.subjectId);
   const target = sessionTargetLabel(timer, data);
   const clock = formatClock(spent);
+  const SubjectIcon = subjectIcon(subject?.name);
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-6">
-      <AnimatedRing size={148} thickness={10} value={(spent % RING_LAP_MS) / RING_LAP_MS} label={`Chronomètre : ${clock}${running ? '' : ', en pause'}`}>
-        <span className="text-[1.9rem] font-extrabold leading-none tabular-nums tracking-tight text-brand" aria-hidden="true">
+      <AnimatedRing size={148} thickness={6} value={(spent % RING_LAP_MS) / RING_LAP_MS} label={`Chronomètre : ${clock}${running ? '' : ', en pause'}`}>
+        <span className="text-title font-semibold leading-none tabular-nums text-text" aria-hidden="true">
           {clock}
         </span>
-        <span className="mt-1 text-caption font-semibold text-muted" aria-hidden="true">
+        <span className="mt-1 text-caption text-muted" aria-hidden="true">
           {running ? 'en cours' : 'en pause'}
         </span>
       </AnimatedRing>
       <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
         <div className="text-center sm:text-left">
-          <p className="flex items-center justify-center gap-2 font-semibold sm:justify-start">
-            <SubjectDot subject={subject} />
+          <p className="flex items-center justify-center gap-2 font-medium sm:justify-start">
+            <SubjectIcon size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
             <span className="truncate">{subject?.name ?? 'Matière supprimée'}</span>
           </p>
           <p className="truncate text-caption text-muted">{[target, STUDY_TYPE_LABELS[timer.type]].filter(Boolean).join(' · ')}</p>
@@ -80,7 +75,7 @@ function StartTimer() {
   return (
     <div className="flex flex-col gap-4">
       <fieldset>
-        <legend className="text-sm font-semibold text-text">1. Matière</legend>
+        <legend className="text-sm font-medium text-text">1. Matière</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {subjects.map((s) => (
             <button
@@ -91,11 +86,10 @@ function StartTimer() {
                 setSubjectId(s.id);
                 setTarget('');
               }}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
-                s.id === subjectId ? 'border-primary/50 bg-primary-soft text-primary' : 'border-border bg-surface-raised text-text hover:bg-surface-sunken'
+              className={`fx-press inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium ${
+                s.id === subjectId ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface text-text hover:border-border-strong/50 hover:bg-surface-sunken'
               }`}
             >
-              <SubjectDot subject={s} />
               {s.name}
             </button>
           ))}
@@ -105,7 +99,7 @@ function StartTimer() {
         <>
           <TargetSelect id="timer-target" subjectId={subject.id} value={target} onChange={setTarget} />
           <fieldset>
-            <legend className="text-sm font-semibold text-text">2. Démarrer</legend>
+            <legend className="text-sm font-medium text-text">2. Démarrer</legend>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {STUDY_TYPES.map((type) => (
                 <Button
@@ -136,7 +130,7 @@ export function TimerCard({ className = '' }: { className?: string }) {
         <h2 id="timer-title" className="text-heading text-brand">
           Chronomètre
         </h2>
-        <Button variant="ghost" className="min-h-[44px] px-2.5" onClick={() => setManual(true)}>
+        <Button variant="ghost" className="min-h-11 px-2.5" onClick={() => setManual(true)}>
           <Plus size={16} aria-hidden="true" /> Saisir à la main
         </Button>
       </div>

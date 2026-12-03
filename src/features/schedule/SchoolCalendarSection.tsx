@@ -152,7 +152,7 @@ export function SchoolCalendarSection() {
       )}
 
       <div className="mt-5 border-t border-border pt-4">
-        <h3 className="font-bold text-brand">Semaines paires et impaires</h3>
+        <h3 className="font-semibold text-text">Semaines paires et impaires</h3>
         <p className="mt-1 text-sm text-muted">
           Cette semaine est une semaine <strong className="text-text">{parity}</strong>
           {reference ? ' (selon ta semaine de référence).' : ' (calcul par défaut).'} Si ton lycée compte autrement,

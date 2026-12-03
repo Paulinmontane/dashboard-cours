@@ -53,9 +53,9 @@ export function FullScreenReader({ title, subtitle, fallback, children }: Props)
       <div className="sticky top-0 z-20 border-b border-border bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="px-safe mx-auto flex max-w-5xl items-center gap-2 py-2">
           <Button variant="ghost" onClick={goBack} className="min-h-11 shrink-0">
-            <ArrowLeft size={18} aria-hidden="true" /> Retour
+            <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" /> Retour
           </Button>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-muted" aria-hidden="true">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-muted" aria-hidden="true">
             {title}
           </span>
           <ThemeToggle className="h-11 w-11 shrink-0 justify-center" />

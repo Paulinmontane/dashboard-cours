@@ -34,13 +34,13 @@ export function LevelPicker({ kind, value, onChange, label, minLevel = 0, auto =
                 active ? 'border-primary/50 bg-primary-soft text-primary' : 'border-border text-text hover:bg-surface-sunken'
               } ${disabled ? 'cursor-not-allowed opacity-40' : ''}`}
             >
-              <span className="text-base font-bold leading-none">{level}</span>
-              {kind && <span className="w-full break-words text-[0.65rem] font-semibold leading-tight">{levelShort(kind, level)}</span>}
+              <span className="text-base font-semibold leading-none">{level}</span>
+              {kind && <span className="w-full break-words text-[0.65rem] font-medium leading-tight">{levelShort(kind, level)}</span>}
             </button>
           );
         })}
       </div>
-      <p className="mt-2 min-h-[1.25rem] text-sm font-semibold" aria-live="polite">
+      <p className="mt-2 min-h-[1.25rem] text-sm font-medium" aria-live="polite">
         {value === undefined ? <span className="text-muted">Pas encore évalué</span> : levelText(kind, value)}
         {auto && <span className="ml-1.5 text-caption font-medium text-muted">(automatique)</span>}
       </p>

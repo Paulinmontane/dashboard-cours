@@ -46,7 +46,7 @@ function newBrowser(data: Partial<AppData> = {}) {
 }
 
 async function status(): Promise<HTMLElement> {
-  return screen.findByText((_, element) => element?.tagName === 'P' && element.classList.contains('font-bold'));
+  return screen.findByText((_, element) => element?.tagName === 'P' && element.classList.contains('font-semibold')); // title of the status box (weight class renamed in the V3 restyle)
 }
 
 describe('account card', () => {

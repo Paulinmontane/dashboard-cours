@@ -1,8 +1,7 @@
 import { Link } from 'react-router';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '../../ui/Badge';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
+import { subjectIcon } from '../../lib/subjectIcon';
 import type { Subject } from '../../lib/schemas';
 import { useAppStore } from '../../store/useAppStore';
 import { chapterLevelById, levelBadge } from '../mastery/mastery';
@@ -19,11 +18,11 @@ type Props = {
 
 /** A fiche or a chapter to check as revised today: no time, no pass, only « révisée N fois ». */
 export function RevisionRow({ unit, subject, context, onToggle }: Props) {
-  const color = subjectDisplay(subject?.color, useTheme()).color;
+  const SubjectIcon = subjectIcon(subject?.name);
   // Level of mastery (P2-M19), next to the status; the sorting still follows the status.
   const level = useAppStore((s) => (unit.kind === 'chapter' ? chapterLevelById(unit.id, s) : undefined));
   return (
-    <li className={`flex items-start gap-3 px-4 py-3 text-sm transition-colors hover:bg-surface-sunken/60 sm:px-5 ${unit.reviewedToday ? 'bg-surface-sunken/30' : ''}`}>
+    <li className={`flex items-start gap-3 px-4 py-3 text-sm transition-colors hover:bg-surface-sunken sm:px-5 ${unit.reviewedToday ? 'bg-surface-sunken/50' : ''}`}>
       {/* The padding gives the small checkbox a touch target of about 44 px. */}
       <label className="-m-3.5 flex cursor-pointer items-center p-3.5">
         <input
@@ -36,15 +35,15 @@ export function RevisionRow({ unit, subject, context, onToggle }: Props) {
       </label>
       <div className="min-w-0 flex-1">
         <p className={unit.reviewedToday ? 'text-muted line-through' : ''}>
-          <Link to={unit.href} className="inline-flex items-center gap-1.5 font-semibold hover:text-primary hover:underline">
-            {unit.kind === 'chapter' && <BookOpen size={14} className="shrink-0 text-primary" aria-hidden="true" />}
+          <Link to={unit.href} className="inline-flex items-center gap-1.5 font-medium hover:underline">
+            {unit.kind === 'chapter' && <BookOpen size={14} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />}
             <span className="break-words">{unit.title}</span>
           </Link>
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
           {subject && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+              <SubjectIcon size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
               {subject.name}
             </span>
           )}

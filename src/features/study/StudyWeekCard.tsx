@@ -5,8 +5,7 @@ import { AnimatedBars } from '../../ui/AnimatedBars';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { ProgressBar } from '../../ui/ProgressBar';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
+import { subjectIcon } from '../../lib/subjectIcon';
 import { addDays, formatLongDate, formatWeekRange, startOfWeek, weekdayOf } from '../../lib/dates';
 import type { StudySession } from '../../lib/schemas';
 import { capitalizeFirst } from '../../lib/text';
@@ -22,7 +21,6 @@ import { weekReviewLines } from './weekReview';
  */
 export function StudyWeekCard({ today, className = '' }: { today: string; className?: string }) {
   const data = useAppStore(useShallow((s) => ({ subjects: s.subjects, fiches: s.fiches, chapters: s.chapters, studySessions: s.studySessions })));
-  const theme = useTheme();
   const [monday, setMonday] = useState(() => startOfWeek(today));
   const [editing, setEditing] = useState<StudySession>();
   const thisWeek = monday === startOfWeek(today);
@@ -40,7 +38,7 @@ export function StudyWeekCard({ today, className = '' }: { today: string; classN
             {thisWeek ? 'Cette semaine' : 'Semaine'}
           </h2>
           <p className="mt-0.5 text-caption text-muted">
-            {formatWeekRange(monday)} · <span className="font-semibold text-text">{formatDuration(summary.total)}</span> de révision
+            {formatWeekRange(monday)} · <span className="font-medium text-text">{formatDuration(summary.total)}</span> de révision
           </p>
         </div>
         <div className="flex items-center gap-1">
@@ -83,17 +81,18 @@ export function StudyWeekCard({ today, className = '' }: { today: string; classN
             <h3 id="study-subjects-title" className="text-overline uppercase text-muted">
               Par matière
             </h3>
-            <ul className="mt-2 flex flex-col gap-2.5">
+            <ul className="mt-3 flex flex-col gap-3">
               {summary.bySubject.map(({ subjectId, minutes }) => {
                 const subject = data.subjects.find((s) => s.id === subjectId);
+                const SubjectIcon = subjectIcon(subject?.name);
                 return (
                   <li key={subjectId} className="text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: subjectDisplay(subject?.color, theme).color }} aria-hidden="true" />
+                        <SubjectIcon size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
                         <span className="truncate">{subject?.name ?? 'Matière supprimée'}</span>
                       </span>
-                      <span className="shrink-0 font-semibold tabular-nums">{formatDuration(minutes)}</span>
+                      <span className="shrink-0 font-medium tabular-nums">{formatDuration(minutes)}</span>
                     </div>
                     <ProgressBar className="mt-1 h-1.5" value={maxSubject > 0 ? minutes / maxSubject : 0} label={`${subject?.name ?? 'Matière'} : ${formatDuration(minutes)}`} />
                   </li>
@@ -101,7 +100,7 @@ export function StudyWeekCard({ today, className = '' }: { today: string; classN
               })}
             </ul>
           </section>
-          <section aria-labelledby="study-review-title" className="mt-5 rounded-control bg-surface-sunken/60 px-3.5 py-3">
+          <section aria-labelledby="study-review-title" className="mt-6 rounded-control bg-surface-sunken px-3.5 py-3">
             <h3 id="study-review-title" className="text-overline uppercase text-muted">
               Bilan de la semaine
             </h3>
@@ -116,9 +115,9 @@ export function StudyWeekCard({ today, className = '' }: { today: string; classN
 
       {thisWeek && (
         <section aria-labelledby="study-today-title" className="mt-5 border-t border-border pt-4">
-          <h3 id="study-today-title" className="flex items-baseline justify-between gap-2 text-sm font-semibold">
+          <h3 id="study-today-title" className="flex items-baseline justify-between gap-2 text-sm font-medium">
             <span>Temps révisé aujourd’hui</span>
-            <span className="tabular-nums text-brand">{formatDuration(todayTotal)}</span>
+            <span className="font-semibold tabular-nums text-text">{formatDuration(todayTotal)}</span>
           </h3>
           {todaySessions.length > 0 && (
             <ul className="mt-2 divide-y divide-border">
@@ -127,7 +126,7 @@ export function StudyWeekCard({ today, className = '' }: { today: string; classN
                   <button
                     type="button"
                     onClick={() => setEditing(session)}
-                    className="flex min-h-[44px] w-full items-center gap-2 py-2 text-left text-sm hover:text-primary"
+                    className="flex min-h-11 w-full items-center gap-2 py-2 text-left text-sm hover:text-muted"
                     aria-label={`Corriger : ${sessionLine(session, data)}`}
                   >
                     <span className="min-w-0 flex-1 truncate">{sessionLine(session, data)}</span>
