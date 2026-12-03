@@ -16,9 +16,11 @@ type Props = {
 
 type Errors = Partial<Record<'name' | 'color' | 'coef', string>>;
 
+// V3 design: no color picker. A new subject gets its default color, an edited one keeps its own (the color stays in the data).
+
 export function SubjectForm({ initial, defaultColor, onSubmit, onCancel }: Props) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [color, setColor] = useState(initial?.color ?? defaultColor);
+  const color = initial?.color ?? defaultColor;
   const [coef, setCoef] = useState(String(initial?.coef ?? 1));
   const [kindChoice, setKindChoice] = useState<SubjectKind | undefined>(initial?.kind);
   const [errors, setErrors] = useState<Errors>({});
@@ -48,7 +50,7 @@ export function SubjectForm({ initial, defaultColor, onSubmit, onCancel }: Props
   }
 
   return (
-    <form className="grid gap-4 sm:grid-cols-[1fr_auto_8rem]" onSubmit={handleSubmit} noValidate>
+    <form className="grid gap-4 sm:grid-cols-[1fr_8rem]" onSubmit={handleSubmit} noValidate>
       <Field label="Nom" htmlFor={`${prefix}-name`} error={errors.name}>
         <input
           id={`${prefix}-name`}
@@ -57,15 +59,6 @@ export function SubjectForm({ initial, defaultColor, onSubmit, onCancel }: Props
           onChange={(e) => setName(e.target.value)}
           placeholder="Histoire-Géo"
           autoFocus
-        />
-      </Field>
-      <Field label="Couleur" htmlFor={`${prefix}-color`} error={errors.color}>
-        <input
-          id={`${prefix}-color`}
-          type="color"
-          className="h-[38px] w-16 cursor-pointer rounded-control border border-border bg-surface p-1"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
         />
       </Field>
       <Field label="Coefficient" htmlFor={`${prefix}-coef`} error={errors.coef}>
@@ -79,14 +72,14 @@ export function SubjectForm({ initial, defaultColor, onSubmit, onCancel }: Props
           onChange={(e) => setCoef(e.target.value)}
         />
       </Field>
-      <div className="sm:col-span-3">
-        <p id={`${prefix}-kind-label`} className="mb-1.5 text-sm font-semibold text-text">
+      <div className="sm:col-span-2">
+        <p id={`${prefix}-kind-label`} className="mb-1.5 text-sm font-medium text-text">
           Type de matière
         </p>
         <KindToggle label="Type de matière" value={kind} suggested={kindChoice ? undefined : suggested} onChange={setKindChoice} />
         <p className="mt-1 text-caption text-muted">Les niveaux de maîtrise des chapitres n’ont pas les mêmes mots en sciences et en lettres.</p>
       </div>
-      <div className="flex gap-2 sm:col-span-3">
+      <div className="flex gap-2 sm:col-span-2">
         <Button type="submit">{initial ? 'Enregistrer' : 'Ajouter la matière'}</Button>
         <Button variant="secondary" onClick={onCancel}>
           Annuler

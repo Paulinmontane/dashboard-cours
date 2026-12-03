@@ -1,16 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, Plus } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { AnimatedBars } from '../../ui/AnimatedBars';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
-import { FichesArt } from '../../ui/illustrations';
-import { indexedItemVariants } from '../../ui/motion';
 import { PageHeader } from '../../ui/PageHeader';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
+import { subjectIcon } from '../../lib/subjectIcon';
 import { useAppStore } from '../../store/useAppStore';
 import { countByStatus } from '../fiches/fiches';
 import { StatusBar, StatusRing } from '../fiches/StatusChart';
@@ -22,7 +18,6 @@ export function SubjectsPage() {
   const fiches = useAppStore((s) => s.fiches);
   const upsertSubject = useAppStore((s) => s.upsertSubject);
   const [creating, setCreating] = useState(false);
-  const theme = useTheme();
 
   const addButton = (
     <Button onClick={() => setCreating(true)}>
@@ -73,7 +68,6 @@ export function SubjectsPage() {
                   value: count,
                   valueLabel: `${count}`,
                   title: `${count} fiche${count > 1 ? 's' : ''}, ${toReview} à revoir`,
-                  color: subjectDisplay(subject.color, theme).color,
                 };
               })}
             />
@@ -84,43 +78,38 @@ export function SubjectsPage() {
       {subjects.length === 0 && !creating ? (
         <EmptyState
           icon={Plus}
-          art={<FichesArt className="h-28 w-auto" />}
           title="Aucune matière pour l’instant"
           text="Commence par ajouter tes matières avec leur coefficient. Tu pourras ensuite y ranger tes fiches."
           action={addButton}
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {sorted.map((subject, index) => {
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {sorted.map((subject) => {
             const subjectFiches = fiches.filter((f) => f.subjectId === subject.id);
             const counts = countByStatus(subjectFiches);
-            const display = subjectDisplay(subject.color, theme);
+            const SubjectIcon = subjectIcon(subject.name);
             return (
-              <motion.li key={subject.id} variants={indexedItemVariants} custom={index} initial="hidden" animate="show">
+              <li key={subject.id}>
                 <Link
                   to={`/matieres/${subject.id}`}
-                  className="surface-card fx-spotlight fx-lift group flex flex-col gap-3 rounded-card border border-border p-4 hover:border-primary/40"
+                  className="surface-card fx-press flex min-h-11 flex-col gap-3 rounded-card border border-border p-4 hover:border-border-strong/50"
                 >
                   <span className="flex items-center gap-3">
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.8rem] text-sm font-extrabold"
-                      style={{ backgroundColor: display.soft, color: theme === 'dark' ? display.color : 'rgb(var(--c-brand))' }}
-                      aria-hidden="true"
-                    >
-                      {subject.name.slice(0, 2)}
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-sunken" aria-hidden="true">
+                      <SubjectIcon size={18} strokeWidth={1.75} className="text-muted" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold text-brand">{subject.name}</span>
+                      <span className="block truncate font-medium text-text">{subject.name}</span>
                       <span className="block text-caption text-muted">
                         Coef. {subject.coef} · {subjectFiches.length} fiche{subjectFiches.length > 1 ? 's' : ''}
                         {counts.a_revoir > 0 && ` · ${counts.a_revoir} à revoir`}
                       </span>
                     </span>
-                    <ChevronRight size={18} className="text-muted transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                    <ChevronRight size={18} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
                   </span>
-                  <StatusBar fiches={subjectFiches} delay={0.25 + Math.min(index, 8) * 0.06} />
+                  <StatusBar fiches={subjectFiches} />
                 </Link>
-              </motion.li>
+              </li>
             );
           })}
         </ul>
