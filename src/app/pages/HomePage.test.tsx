@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays, todayLocal } from '../../lib/dates';
 import { useAppStore } from '../../store/useAppStore';
 import { makeChapter, makeDeadline, makeFiche, makeSubject } from '../../test/fixtures';
@@ -29,6 +29,7 @@ describe('today screen', () => {
     });
 
   beforeEach(() => resetStore());
+  afterEach(() => vi.useRealTimers());
 
   it('greets Paulin in the header, with the date and the next DS', () => {
     resetStore({ subjects: [makeSubject()], deadlines: [makeDeadline({ title: 'DS Asie', date: addDays(today, 5) })] });
@@ -201,6 +202,9 @@ describe('today screen', () => {
   });
 
   it('shows the 4 next deadlines with their countdown', () => {
+    // A DS tomorrow turns the screen into the evening screen after 17:00: the clock is set to the morning.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${today}T10:00:00`));
     resetStore({
       subjects: [makeSubject()],
       deadlines: [1, 2, 3, 5, 8, 13, 21].map((days) =>

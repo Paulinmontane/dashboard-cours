@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { ArrowRight, CalendarPlus, ListChecks } from 'lucide-react';
@@ -12,6 +12,7 @@ import { capitalizeFirst } from '../../lib/text';
 import { pickData, useAppStore } from '../../store/useAppStore';
 import { countdown, splitDeadlines } from '../../features/deadlines/deadlines';
 import { HomeworkCard } from '../../features/agenda/HomeworkCard';
+import { bacCountdownLine } from '../../features/home/bacDates';
 import { subjectMemories, weekDots, type DayDot } from '../../features/home/home';
 import { percent } from '../../features/memory/memory';
 import { MEMORY_PARAMS } from '../../features/memory/memoryParams';
@@ -21,6 +22,8 @@ import { CoachCard } from '../../features/importer/CoachCard';
 import { StudyWeekCard } from '../../features/study/StudyWeekCard';
 import { TimerCard } from '../../features/study/TimerCard';
 import { formatDuration } from '../../features/study/study';
+import { EveScreen } from '../../features/veille/EveScreen';
+import { eveOfExam, readEveHidden, readVeilleEnabled, writeEveHidden } from '../../features/veille/veille';
 import { GREETING_TITLE_CLASS } from '../../features/welcome/WelcomeScreen';
 import { greetingOfVisit, useWelcome } from '../../features/welcome/welcome';
 
@@ -95,6 +98,7 @@ function Header({ today, deadlines }: { today: string; deadlines: Deadline[] }) 
   const greeting = greetingOfVisit(deadlines);
   const welcomeDone = useWelcome((s) => s.done);
   const next = nextExams(deadlines, today, 1)[0];
+  const bacLine = bacCountdownLine(deadlines, today);
   return (
     <header className="mb-7 sm:mb-9">
       <p className="text-sm text-muted">{capitalizeFirst(formatLongDate(today))}</p>
@@ -114,6 +118,7 @@ function Header({ today, deadlines }: { today: string; deadlines: Deadline[] }) 
           greeting.subtitle
         )}
       </p>
+      {bacLine && <p className="mt-1 text-caption tabular-nums text-muted">{bacLine}</p>}
     </header>
   );
 }
@@ -337,12 +342,37 @@ function SubjectsCard({ today }: { today: string }) {
 export function HomePage() {
   const deadlines = useAppStore((s) => s.deadlines);
   const hasSubjects = useAppStore((s) => s.subjects.length > 0);
+  // The clock moves every minute: the evening screen appears at 17:00 and goes at midnight by itself.
+  const [now, setNow] = useState(() => new Date());
+  const [eveHidden, setEveHidden] = useState(() => readEveHidden(todayLocal()));
 
   useEffect(() => {
     document.title = `${TITLE} · ${APP_NAME}`;
   }, []);
 
-  const today = todayLocal();
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const today = todayLocal(now);
+  const eve = !eveHidden && readVeilleEnabled() ? eveOfExam(deadlines, now) : [];
+
+  if (eve.length > 0) {
+    return (
+      <>
+        <Header today={today} deadlines={deadlines} />
+        <EveScreen
+          exams={eve}
+          today={today}
+          onLeave={() => {
+            writeEveHidden(today);
+            setEveHidden(true);
+          }}
+        />
+      </>
+    );
+  }
 
   return (
     <>
