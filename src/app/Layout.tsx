@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { motion } from 'framer-motion';
-import { GraduationCap, MoreHorizontal } from 'lucide-react';
+import { GraduationCap, MoreHorizontal, Search } from 'lucide-react';
 import { BackupReminder } from '../features/settings/BackupReminder';
 import { SyncIndicator } from '../features/account/SyncIndicator';
+import { CommandPalette } from '../features/command/CommandPalette';
+import { shortcutLabel, useCommandShortcut } from '../features/command/shortcut';
 import { TimerBar } from '../features/study/TimerBar';
 import { PracticeRatingHost } from '../features/mastery/PracticeRatingDialog';
 import { calmTransition } from '../ui/motion';
@@ -28,7 +30,7 @@ function LogoMark({ size = 'h-8 w-8' }: { size?: string }) {
   );
 }
 
-function Sidebar({ pathname, items }: { pathname: string; items: NavItem[] }) {
+function Sidebar({ pathname, items, onSearch }: { pathname: string; items: NavItem[]; onSearch: () => void }) {
   return (
     <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-border/70 px-3 py-6 md:flex">
       <Link to="/" className="mb-8 flex items-center gap-3 rounded-control px-2 py-1">
@@ -59,6 +61,18 @@ function Sidebar({ pathname, items }: { pathname: string; items: NavItem[] }) {
         })}
       </nav>
       <div className="mt-auto flex flex-col gap-1 pt-4">
+        <button
+          type="button"
+          onClick={onSearch}
+          aria-label="Rechercher"
+          className="fx-press flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-sm font-medium text-muted hover:bg-surface-sunken hover:text-text"
+        >
+          <Search size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+          <span className="flex-1 text-left">Rechercher</span>
+          <span className="text-caption font-normal text-muted" aria-hidden="true">
+            {shortcutLabel()}
+          </span>
+        </button>
         <SyncIndicator className="self-start" />
         <ThemeToggle withLabel className="w-full px-3 py-2" />
       </div>
@@ -170,6 +184,10 @@ export function Layout() {
   const cycleTracking = useAppStore((s) => s.settings.cycleTracking === true);
   const items = navItemsFor({ cycleTracking });
   const welcomeDone = useWelcome((s) => s.done);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const togglePalette = useCallback(() => setPaletteOpen((open) => !open), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  useCommandShortcut(togglePalette);
   return (
     <div className="flex min-h-screen">
       {/* « Bonjour Paulin »: once per opening of the site, never on a change of page. */}
@@ -182,7 +200,8 @@ export function Layout() {
       >
         Aller au contenu
       </button>
-      <Sidebar pathname={pathname} items={items} />
+      <Sidebar pathname={pathname} items={items} onSearch={() => setPaletteOpen(true)} />
+      <CommandPalette open={paletteOpen} onClose={closePalette} />
       <main id={MAIN_ID} tabIndex={-1} className="pb-bottom-nav px-safe min-w-0 flex-1 pt-[max(1rem,env(safe-area-inset-top))] focus:outline-none md:pb-14 md:pt-12">
         <div className="mx-auto max-w-5xl">
           <div className="mb-6 flex items-center justify-between md:hidden">
@@ -192,6 +211,14 @@ export function Layout() {
             </Link>
             <div className="flex items-center gap-1">
               <SyncIndicator />
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Rechercher"
+                className="fx-press inline-flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-surface-sunken hover:text-text"
+              >
+                <Search size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
               <ThemeToggle className="h-11 w-11 justify-center" />
             </div>
           </div>
