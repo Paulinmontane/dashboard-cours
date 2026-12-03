@@ -5,7 +5,6 @@ import { Check, CheckCircle2, Copy, FileUp } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { PageHeader } from '../../ui/PageHeader';
-import { ImportArt } from '../../ui/illustrations';
 import { inputClass } from '../../ui/styles';
 import { copyText } from '../../lib/clipboard';
 import { todayLocal } from '../../lib/dates';
@@ -74,7 +73,7 @@ export function ImportPage() {
 
       {result && (
         <Card tone="success" className="mb-6" aria-labelledby="import-done-title">
-          <h2 id="import-done-title" className="flex items-center gap-2 font-semibold text-success">
+          <h2 id="import-done-title" className="flex items-center gap-2 font-medium text-success">
             <CheckCircle2 size={18} aria-hidden="true" /> Import terminé
           </h2>
           <ul className="mt-2 list-disc pl-5 text-sm">
@@ -83,10 +82,10 @@ export function ImportPage() {
             ))}
           </ul>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link to="/matieres" className="text-sm text-primary hover:underline">
+            <Link to="/matieres" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">
               Voir les matières
             </Link>
-            <Link to="/echeances" className="text-sm text-primary hover:underline">
+            <Link to="/echeances" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">
               Voir les échéances
             </Link>
           </div>
@@ -96,29 +95,26 @@ export function ImportPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
-            <div className="flex items-start gap-4">
-              <div className="min-w-0 flex-1">
-                <label htmlFor="import-text" className="text-heading text-brand">
-                  Bloc à importer
-                </label>
-                <p className="mt-1 text-sm text-muted">
-                  Tu peux coller la réponse du chat telle quelle : le bloc <code>```json</code> est repéré automatiquement.
-                </p>
-              </div>
-              <ImportArt className="-my-2 hidden h-20 w-auto shrink-0 sm:block" />
+            <div>
+              <label htmlFor="import-text" className="text-heading text-brand">
+                Bloc à importer
+              </label>
+              <p className="mt-1 text-sm text-muted">
+                Tu peux coller la réponse du chat telle quelle : le bloc <code>```json</code> est repéré automatiquement.
+              </p>
             </div>
             <textarea
               id="import-text"
               rows={12}
               spellCheck={false}
-              className={`${inputClass} mt-3 font-mono text-xs`}
+              className={`${inputClass} mt-4 min-h-48 bg-surface-sunken font-mono text-xs`}
               value={text}
               onChange={(e) => changeText(e.target.value)}
               placeholder={'{\n  "format": "dashboard-import",\n  "version": 1,\n  "fiches": [ … ]\n}'}
             />
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label className="fx-press inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface-raised px-3.5 py-2 text-sm font-semibold hover:bg-surface-sunken focus-within:ring-4 focus-within:ring-primary/20">
-                <FileUp size={16} aria-hidden="true" /> Charger un fichier
+              <label className="fx-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface px-4 py-2 text-sm font-medium hover:border-border-strong/50 hover:bg-surface-sunken focus-within:ring-2 focus-within:ring-primary/10 sm:min-h-10">
+                <FileUp size={16} strokeWidth={1.75} aria-hidden="true" /> Charger un fichier
                 <input type="file" accept="application/json,.json,.txt" className="sr-only" onChange={handleFile} />
               </label>
               {text && (
@@ -137,7 +133,7 @@ export function ImportPage() {
           {parsed && !parsed.ok && (
             <Card tone="danger" aria-labelledby="import-errors-title">
               <div role="alert">
-                <h2 id="import-errors-title" className="font-semibold text-danger">
+                <h2 id="import-errors-title" className="font-medium text-danger">
                   Bloc refusé ({parsed.errors.length} problème{parsed.errors.length > 1 ? 's' : ''})
                 </h2>
                 <ul className="mt-2 list-disc pl-5 text-sm text-danger">

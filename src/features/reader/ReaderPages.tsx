@@ -5,7 +5,6 @@ import { Link, useParams } from 'react-router';
 import { BookOpen, FileText, UserRound } from 'lucide-react';
 import { EmptyState } from '../../ui/EmptyState';
 import { FullScreenReader } from '../../ui/FullScreenReader';
-import { FichesArt, NotFoundArt } from '../../ui/illustrations';
 import { Markdown } from '../../ui/Markdown';
 import { formatLongDate } from '../../lib/dates';
 import { useAppStore } from '../../store/useAppStore';
@@ -14,7 +13,7 @@ import { copiesOf, formatGrade } from '../copies/copies';
 
 const linkClass = 'font-medium text-primary hover:underline';
 /** Same size as a heading of the notes (`##`), so the sections stay above them. */
-const sectionTitleClass = 'mb-3 text-xl font-bold tracking-tight text-brand';
+const sectionTitleClass = 'mb-3 text-xl font-semibold tracking-tight text-brand';
 
 export function ChapterReaderPage() {
   const { chapterId } = useParams();
@@ -24,7 +23,7 @@ export function ChapterReaderPage() {
   if (!chapter) {
     return (
       <FullScreenReader title="Chapitre introuvable" fallback="/matieres">
-        <EmptyState icon={BookOpen} art={<NotFoundArt className="h-28 w-auto" />} title="Ce chapitre n’existe pas ou a été supprimé." />
+        <EmptyState icon={BookOpen} title="Ce chapitre n’existe pas ou a été supprimé." />
       </FullScreenReader>
     );
   }
@@ -42,7 +41,6 @@ export function ChapterReaderPage() {
       ) : (
         <EmptyState
           icon={BookOpen}
-          art={<FichesArt className="h-24 w-auto" />}
           title="Le cours de ce chapitre n’est pas encore rédigé."
           action={
             <Link to={`/chapitres/${chapter.id}`} state={{ edit: true }} className={linkClass}>
@@ -64,7 +62,7 @@ export function FicheReaderPage() {
   if (!fiche) {
     return (
       <FullScreenReader title="Fiche introuvable" fallback="/matieres">
-        <EmptyState icon={FileText} art={<NotFoundArt className="h-28 w-auto" />} title="Cette fiche n’existe pas ou a été supprimée." />
+        <EmptyState icon={FileText} title="Cette fiche n’existe pas ou a été supprimée." />
       </FullScreenReader>
     );
   }
@@ -79,7 +77,6 @@ export function FicheReaderPage() {
       ) : (
         <EmptyState
           icon={FileText}
-          art={<FichesArt className="h-24 w-auto" />}
           title="Cette fiche est vide."
           action={
             <Link to={`/fiches/${fiche.id}`} state={{ edit: true }} className={linkClass}>
@@ -106,7 +103,6 @@ export function TeacherProfilePage() {
       <FullScreenReader title="Profil du prof" fallback={fallback}>
         <EmptyState
           icon={UserRound}
-          art={<NotFoundArt className="h-28 w-auto" />}
           title={subject ? `Aucun profil de prof pour ${subject.name}.` : 'Cette matière n’existe pas ou a été supprimée.'}
           action={
             subject && (
@@ -173,7 +169,7 @@ function PointList({ id, title, items }: { id: string; title: string; items: str
       {items.length === 0 ? (
         <p className="text-muted">Rien de noté pour l’instant.</p>
       ) : (
-        <ul className="list-disc pl-5 text-base leading-relaxed marker:text-primary">
+        <ul className="list-disc pl-5 text-base leading-relaxed marker:text-muted">
           {items.map((item, index) => (
             <li key={index} className="my-1">
               {item}

@@ -5,7 +5,6 @@ import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
-import { FichesArt, NotFoundArt } from '../../ui/illustrations';
 import { Markdown } from '../../ui/Markdown';
 import { PageHeader } from '../../ui/PageHeader';
 import { useOpenReader, useRestoreReturn } from '../../ui/readerReturn';
@@ -48,7 +47,6 @@ export function FichePage() {
         />
         <EmptyState
           icon={FileText}
-          art={<NotFoundArt className="h-28 w-auto" />}
           title="Cette fiche n’existe pas ou a été supprimée."
           action={
             <Link to="/matieres" className="font-medium text-primary hover:underline">
@@ -142,7 +140,7 @@ export function FichePage() {
           </article>
         ) : (
           <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted">
-            <FichesArt className="mb-1 h-24 w-auto" />
+            <FileText size={22} strokeWidth={1.75} className="mb-1" aria-hidden="true" />
             <p>Cette fiche est vide.</p>
             <Button onClick={() => setEditing(true)}>
               <Pencil size={16} aria-hidden="true" /> Rédiger la fiche

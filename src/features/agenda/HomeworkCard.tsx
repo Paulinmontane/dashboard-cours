@@ -2,8 +2,6 @@ import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { BookCheck } from 'lucide-react';
 import { Card } from '../../ui/Card';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
 import { addDays, formatShortDate } from '../../lib/dates';
 import type { CalendarEvent } from '../../lib/schemas';
 import { useAppStore } from '../../store/useAppStore';
@@ -13,7 +11,6 @@ import { homeworkDue } from './homework';
 /** Homework due today, late, and due tomorrow, on the home screen. Hidden when there is none. */
 export function HomeworkCard({ today }: { today: string }) {
   const { events, subjects } = useAppStore(useShallow((s) => ({ events: s.events, subjects: s.subjects })));
-  const theme = useTheme();
   const { due, late } = homeworkDue(events, today);
   const tomorrow = homeworkDue(events, addDays(today, 1)).due;
   if (due.length + late.length + tomorrow.length === 0) return null;
@@ -40,7 +37,6 @@ export function HomeworkCard({ today }: { today: string }) {
                 <span className={`min-w-0 flex-1 ${event.done ? 'text-muted line-through' : ''}`}>
                   {subject && (
                     <span className="font-medium">
-                      <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: subjectDisplay(subject.color, theme).color }} aria-hidden="true" />
                       {subject.name} ·{' '}
                     </span>
                   )}
@@ -58,9 +54,9 @@ export function HomeworkCard({ today }: { today: string }) {
     <Card flush className="mb-6" aria-labelledby="homework-title">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-5">
         <h2 id="homework-title" className="flex items-center gap-2 text-heading text-brand">
-          <BookCheck size={16} className="text-primary" aria-hidden="true" /> Devoirs
+          <BookCheck size={16} strokeWidth={1.75} className="text-muted" aria-hidden="true" /> Devoirs
         </h2>
-        <Link to="/agenda?vue=jour" className="text-sm font-semibold text-primary hover:underline">
+        <Link to="/agenda?vue=jour" className="text-sm font-medium text-primary hover:underline">
           Bilan du soir
         </Link>
       </div>

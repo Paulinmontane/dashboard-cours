@@ -57,8 +57,8 @@ export function MonthCompact({ anchor, today, selected, holidays, entriesOf, row
                       } ${holiday && !outside && !isSelected ? 'bg-accent/25' : ''} ${outside ? 'opacity-45' : ''}`}
                     >
                       <span
-                        className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-bold tabular-nums ${
-                          date === today ? 'bg-gradient-brand text-primary-foreground' : 'text-text'
+                        className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums ${
+                          date === today ? 'bg-primary font-semibold text-primary-foreground' : 'text-text'
                         }`}
                       >
                         {Number(date.slice(8))}
@@ -67,7 +67,7 @@ export function MonthCompact({ anchor, today, selected, holidays, entriesOf, row
                         {dots.map((dot) => (
                           <span key={dot.layer} className={`h-1.5 w-1.5 rounded-full ${LAYER_DOT_CLASSES[dot.layer]}`} />
                         ))}
-                        {more > 0 && <span className="text-[9px] font-bold leading-none text-muted">+</span>}
+                        {more > 0 && <span className="text-[9px] font-medium leading-none text-muted">+</span>}
                       </span>
                     </button>
                   </div>
@@ -79,7 +79,7 @@ export function MonthCompact({ anchor, today, selected, holidays, entriesOf, row
       </div>
 
       <section aria-label={dayTitle(selected)} className="surface-card mt-3 rounded-card border border-border p-2">
-        <h2 className="px-2 pb-1 text-sm font-bold text-brand">{dayTitle(selected)}</h2>
+        <h2 className="px-2 pb-1 text-sm font-semibold text-text">{dayTitle(selected)}</h2>
         <DayRowList rows={rowsOf(selected)} onOpen={onOpen} onMenu={onMenu} />
         <div className="flex flex-wrap gap-2 px-2 pt-2">
           <Button variant="secondary" className="min-h-11" onClick={(event) => onCreate(selected, event.currentTarget)}>

@@ -49,11 +49,11 @@ export function UpdateNotice() {
   return (
     <div
       role="status"
-      className="mb-6 flex flex-wrap items-center gap-2 rounded-card border border-primary/20 bg-primary-soft px-4 py-3 text-sm font-medium text-primary"
+      className="surface-card mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border bg-surface px-4 py-3 text-sm text-text"
     >
-      <RefreshCw size={16} aria-hidden="true" />
+      <RefreshCw size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
       <span>Nouvelle version disponible. Termine ta saisie, puis recharge pour en profiter.</span>
-      <button type="button" onClick={() => window.location.reload()} className="ml-auto font-bold underline underline-offset-2">
+      <button type="button" onClick={() => window.location.reload()} className="ml-auto inline-flex min-h-11 items-center font-medium underline decoration-border-strong/50 underline-offset-4 hover:decoration-text">
         Recharger
       </button>
     </div>

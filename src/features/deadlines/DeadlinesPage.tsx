@@ -1,12 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, CalendarClock, ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
-import { DeadlinesArt } from '../../ui/illustrations';
-import { indexedItemVariants } from '../../ui/motion';
 import { PageHeader } from '../../ui/PageHeader';
 import { todayLocal } from '../../lib/dates';
 import type { Deadline } from '../../lib/schemas';
@@ -43,7 +40,7 @@ export function DeadlinesPage() {
           action={
             <Link
               to="/matieres"
-              className="fx-press fx-glow inline-flex items-center gap-1.5 rounded-control bg-gradient-brand px-3.5 py-2 text-sm font-semibold text-primary-foreground"
+              className="fx-press inline-flex min-h-10 items-center gap-1.5 rounded-control bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-strong"
             >
               Aller aux matières
             </Link>
@@ -64,7 +61,7 @@ export function DeadlinesPage() {
     }
   }
 
-  const renderCard = (deadline: Deadline, index: number) =>
+  const renderCard = (deadline: Deadline) =>
     editingId === deadline.id ? (
       <li key={deadline.id}>
         <Card aria-label={`Modifier ${deadline.title}`}>
@@ -83,7 +80,7 @@ export function DeadlinesPage() {
         </Card>
       </li>
     ) : (
-      <motion.li key={deadline.id} variants={indexedItemVariants} custom={index} initial="hidden" animate="show" exit={{ opacity: 0 }}>
+      <li key={deadline.id}>
         <DeadlineCard
           deadline={deadline}
           subject={subjectById.get(deadline.subjectId)}
@@ -93,7 +90,7 @@ export function DeadlinesPage() {
           onEdit={() => setEditingId(deadline.id)}
           onDelete={() => handleDelete(deadline)}
         />
-      </motion.li>
+      </li>
     );
 
   const addButton = (
@@ -129,14 +126,13 @@ export function DeadlinesPage() {
       {upcoming.length === 0 && !creating ? (
         <EmptyState
           icon={CalendarClock}
-          art={<DeadlinesArt className="h-28 w-auto" />}
           title="Aucune échéance à venir"
           text="Ajoute tes prochains DS et compositions pour voir le compte à rebours et préparer tes révisions."
           action={addButton}
         />
       ) : (
-        <ul className="flex flex-col gap-3" aria-label="Échéances à venir">
-          <AnimatePresence>{upcoming.map(renderCard)}</AnimatePresence>
+        <ul className="flex flex-col gap-4" aria-label="Échéances à venir">
+          {upcoming.map(renderCard)}
         </ul>
       )}
 
@@ -152,7 +148,7 @@ export function DeadlinesPage() {
             Échéances passées ({past.length})
           </button>
           {showPast && (
-            <ul className="flex flex-col gap-3" aria-label="Échéances passées">
+            <ul className="flex flex-col gap-4" aria-label="Échéances passées">
               {past.map(renderCard)}
             </ul>
           )}

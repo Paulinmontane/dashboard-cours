@@ -57,8 +57,8 @@ export function MonthView({ anchor, today, holidays, entriesOf, onOpenDay, onOpe
                     aria-label={`${formatLongDate(date)}${entries.length ? `, ${entries.length} élément${entries.length > 1 ? 's' : ''}` : ''}${
                       holiday ? `, ${holiday.label}` : ''
                     }`}
-                    className={`flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1.5 text-xs font-bold tabular-nums hover:bg-surface-sunken ${
-                      date === today ? 'bg-gradient-brand text-primary-foreground' : outside ? 'text-muted' : 'text-brand'
+                    className={`flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1.5 text-xs font-medium tabular-nums hover:bg-surface-sunken ${
+                      date === today ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary' : outside ? 'text-muted' : 'text-text'
                     }`}
                   >
                     {Number(date.slice(8))}

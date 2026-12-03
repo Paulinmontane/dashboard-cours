@@ -3,21 +3,20 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { AnimatedNumber } from '../../ui/AnimatedNumber';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
-import { Pop } from '../../ui/Pop';
 import { ProgressBar } from '../../ui/ProgressBar';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
+import { subjectIcon } from '../../lib/subjectIcon';
 import { formatLongDate } from '../../lib/dates';
 import type { Chapter, Deadline, Fiche, Subject } from '../../lib/schemas';
 import { deadlineReadiness } from '../../lib/stats';
 import { countdown, DEADLINE_TYPE_LABELS, describeScope, formatTimeAndDuration, WEIGHT_LABELS } from './deadlines';
 
+// The countdown is written in ink; a state color only when the date is close (soon, very soon).
 const countdownStyles = {
-  neutral: 'bg-surface-sunken text-muted',
-  primary: 'bg-primary-soft text-primary',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
+  neutral: 'text-muted',
+  primary: 'text-text',
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-danger',
 } as const;
 
 type Props = {
@@ -30,25 +29,23 @@ type Props = {
   onDelete: () => void;
 };
 
-/** Countdown tile: « J- » and a number that counts up, or « Demain », « Aujourd'hui », « Passée ». */
+/** Countdown: « J- » and a big number, or « Demain », « Aujourd'hui », « Passée ». */
 function CountdownTile({ date, today }: { date: string; today: string }) {
   const remaining = countdown(date, today);
   return (
     <div
-      className={`flex h-[4.25rem] w-[4.25rem] shrink-0 flex-col items-center justify-center rounded-[1rem] sm:h-20 sm:w-20 ${countdownStyles[remaining.tone]}`}
+      className={`flex w-16 shrink-0 flex-col items-center justify-center sm:w-20 ${countdownStyles[remaining.tone]}`}
       aria-hidden="true"
     >
       {remaining.days >= 2 ? (
-        <Pop popKey={remaining.days} className="flex flex-col items-center leading-none">
-          <span className="text-caption font-bold opacity-80">J-</span>
-          <span className="text-[1.65rem] font-extrabold tracking-tight sm:text-[1.9rem]">
+        <div className="flex flex-col items-center leading-none">
+          <span className="text-caption font-medium">J-</span>
+          <span className="mt-1 text-title font-semibold tabular-nums">
             <AnimatedNumber value={remaining.days} />
           </span>
-        </Pop>
+        </div>
       ) : (
-        <Pop popKey={remaining.label} className="px-1 text-center text-caption font-extrabold leading-tight">
-          {remaining.label}
-        </Pop>
+        <span className="px-1 text-center text-sm font-semibold leading-tight">{remaining.label}</span>
       )}
     </div>
   );
@@ -60,14 +57,14 @@ export function DeadlineCard({ deadline, subject, fiches, chapters = [], today, 
   const past = remaining.days < 0;
   const readiness = deadlineReadiness(deadline, fiches, chapters);
   const byChapters = readiness.unit === 'chapitre';
-  const color = subjectDisplay(subject?.color, useTheme()).color;
+  const SubjectIcon = subjectIcon(subject?.name);
 
   return (
     <article
-      className={`surface-card fx-spotlight fx-lift flex gap-4 rounded-card border p-4 sm:p-5 ${
+      className={`surface-card fx-press flex gap-4 rounded-card border p-4 sm:p-5 ${
         deadline.type === 'composition'
           ? 'border-accent-strong/30 bg-accent/60 hover:border-accent-strong/50'
-          : 'border-border hover:border-border-strong/40'
+          : 'border-border hover:border-border-strong/50'
       } ${past ? 'opacity-70' : ''}`}
       aria-label={`${deadline.title}, ${remaining.label}`}
     >
@@ -75,13 +72,13 @@ export function DeadlineCard({ deadline, subject, fiches, chapters = [], today, 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-heading text-brand">{deadline.title}</h3>
-          <Badge tone="primary">{DEADLINE_TYPE_LABELS[deadline.type]}</Badge>
-          {deadline.weight === 3 && <Badge tone="danger">{WEIGHT_LABELS[3]}</Badge>}
+          <Badge tone="neutral">{DEADLINE_TYPE_LABELS[deadline.type]}</Badge>
+          {deadline.weight === 3 && <Badge tone="primary">{WEIGHT_LABELS[3]}</Badge>}
         </div>
         <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+          <SubjectIcon size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
           {subject ? (
-            <Link to={`/matieres/${subject.id}`} className="font-medium text-text hover:underline">
+            <Link to={`/matieres/${subject.id}`} className="font-medium text-text underline decoration-border-strong/50 underline-offset-4 hover:decoration-text">
               {subject.name}
             </Link>
           ) : (
@@ -103,7 +100,7 @@ export function DeadlineCard({ deadline, subject, fiches, chapters = [], today, 
               label={`Préparation de ${deadline.title}`}
               delay={0.3}
             />
-            <span className="shrink-0 text-caption font-semibold tabular-nums text-muted">
+            <span className="shrink-0 text-caption font-medium tabular-nums text-muted">
               {readiness.mastered}/{readiness.total} {byChapters ? 'maîtrisé' : 'maîtrisée'}
               {readiness.mastered > 1 ? 's' : ''}
             </span>

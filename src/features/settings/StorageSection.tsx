@@ -102,7 +102,7 @@ export function StorageSection() {
 
       {fileCount > 0 && (
         <>
-          <h3 className="mt-5 text-sm font-bold text-brand">Photos et PDF des copies</h3>
+          <h3 className="mt-6 text-sm font-semibold text-text">Photos et PDF des copies</h3>
           <p className="mt-1 text-sm">
             {fileCount} fichier{fileCount > 1 ? 's' : ''} dans ton compte en ligne : <strong>{formatBytes(totalFileBytes(copies))}</strong>
           </p>
@@ -113,7 +113,7 @@ export function StorageSection() {
         </>
       )}
 
-      <h3 className="mt-5 text-sm font-bold text-brand">Copie de sécurité</h3>
+      <h3 className="mt-6 text-sm font-semibold text-text">Copie de sécurité</h3>
       {backup ? (
         <>
           <p className="mt-1 text-sm text-muted">
@@ -132,7 +132,7 @@ export function StorageSection() {
 
       {syncBackup && (
         <>
-          <h3 className="mt-5 text-sm font-bold text-brand">Copie avant synchronisation</h3>
+          <h3 className="mt-6 text-sm font-semibold text-text">Copie avant synchronisation</h3>
           <p className="mt-1 text-sm text-muted">
             Faite le {formatLongDate(syncBackup.savedOn)} ({syncBackup.reason.charAt(0).toLowerCase() + syncBackup.reason.slice(1)}). Pour
             revenir aux données d’avant : télécharge-la, puis Importer → Charger un fichier.
@@ -148,7 +148,7 @@ export function StorageSection() {
       )}
       {snapshots.length > 0 && (
         <>
-          <h3 className="mt-5 text-sm font-bold text-brand">Copies des dernières synchronisations</h3>
+          <h3 className="mt-6 text-sm font-semibold text-text">Copies des dernières synchronisations</h3>
           <p className="mt-1 text-sm text-muted">
             Les {snapshots.length} dernières versions de ce navigateur, gardées juste avant qu’une synchronisation les modifie.
           </p>

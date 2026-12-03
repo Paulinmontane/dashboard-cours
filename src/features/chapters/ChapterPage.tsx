@@ -6,7 +6,6 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { EmptyState } from '../../ui/EmptyState';
-import { FichesArt, NotFoundArt } from '../../ui/illustrations';
 import { Markdown } from '../../ui/Markdown';
 import { PageHeader } from '../../ui/PageHeader';
 import { useOpenReader, useRestoreReturn } from '../../ui/readerReturn';
@@ -53,7 +52,7 @@ export function ChapterPage() {
             </Link>
           }
         />
-        <EmptyState icon={BookOpen} art={<NotFoundArt className="h-28 w-auto" />} title="Ce chapitre n’existe pas ou a été supprimé." />
+        <EmptyState icon={BookOpen} title="Ce chapitre n’existe pas ou a été supprimé." />
       </>
     );
   }
@@ -130,8 +129,8 @@ export function ChapterPage() {
             </article>
           ) : (
             <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted">
-              <FichesArt className="mb-1 h-24 w-auto" />
-              <p className="font-semibold text-text">Le cours n’est pas encore rédigé.</p>
+              <BookOpen size={22} strokeWidth={1.75} className="mb-1" aria-hidden="true" />
+              <p className="font-medium text-text">Le cours n’est pas encore rédigé.</p>
               <p className="max-w-sm">Rédige-le ici, ou demande au chat Claude le cours complet de ce chapitre et importe-le.</p>
               <Button className="mt-2" onClick={() => setEditing(true)}>
                 <Pencil size={16} aria-hidden="true" /> Rédiger le cours
@@ -168,9 +167,9 @@ export function ChapterPage() {
               {fiches.map((fiche) => (
                 <li key={fiche.id}>
                   <Link to={`/fiches/${fiche.id}`} className="flex items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-surface-sunken">
-                    <FileText size={15} className="shrink-0 text-muted" aria-hidden="true" />
+                    <FileText size={15} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{fiche.title}</span>
+                      <span className="block truncate text-sm font-medium">{fiche.title}</span>
                       <span className="block text-caption text-muted">{formatShortDate(fiche.courseDate)}</span>
                     </span>
                     <Badge tone={STATUS_TONES[fiche.status]}>{STATUS_LABELS[fiche.status]}</Badge>

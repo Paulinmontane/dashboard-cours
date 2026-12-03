@@ -7,10 +7,8 @@ import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
 import { MarkdownPreview } from '../../ui/Markdown';
 import { useOpenReader, useRestoreReturn } from '../../ui/readerReturn';
-import { NotFoundArt } from '../../ui/illustrations';
 import { PageHeader } from '../../ui/PageHeader';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
+import { subjectIcon } from '../../lib/subjectIcon';
 import { formatShortDate } from '../../lib/dates';
 import { excerpt } from '../../lib/excerpt';
 import { useAppStore } from '../../store/useAppStore';
@@ -38,7 +36,6 @@ export function SubjectPage() {
   const [editing, setEditing] = useState(false);
   const [creatingFiche, setCreatingFiche] = useState(false);
   const [creatingChapter, setCreatingChapter] = useState(false);
-  const theme = useTheme();
   const openReader = useOpenReader();
   useRestoreReturn();
 
@@ -52,11 +49,12 @@ export function SubjectPage() {
     return (
       <>
         <PageHeader title="Matière introuvable" back={back} />
-        <EmptyState icon={BookOpen} art={<NotFoundArt className="h-28 w-auto" />} title="Cette matière n’existe pas ou a été supprimée." />
+        <EmptyState icon={BookOpen} title="Cette matière n’existe pas ou a été supprimée." />
       </>
     );
   }
 
+  const SubjectIcon = subjectIcon(subject.name);
   const fiches = sortFiches(allFiches.filter((f) => f.subjectId === subject.id));
   const chapters = sortChapters(allChapters.filter((c) => c.subjectId === subject.id));
   const chapterById = new Map(chapters.map((c) => [c.id, c]));
@@ -81,7 +79,7 @@ export function SubjectPage() {
         title={subject.name}
         subtitle={
           <span className="inline-flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full" style={{ backgroundColor: subjectDisplay(subject.color, theme).color }} aria-hidden="true" />
+            <SubjectIcon size={16} strokeWidth={1.75} aria-hidden="true" />
             Coefficient {subject.coef}
             {timedMinutes > 0 && ` · ${formatDuration(timedMinutes)} chronométrée${timedMinutes > 1 ? 's' : ''}`}
           </span>
@@ -151,11 +149,11 @@ export function SubjectPage() {
                     <div className="flex items-center gap-1">
                       <Link
                         to={`/chapitres/${chapter.id}`}
-                        className="group -ml-2 flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 transition-colors hover:bg-surface-sunken"
+                        className="-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 transition-colors hover:bg-surface-sunken"
                       >
-                        <BookOpen size={16} className="shrink-0 text-primary" aria-hidden="true" />
+                        <BookOpen size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold">{chapterLabel(chapter)}</span>
+                          <span className="block truncate text-sm font-medium">{chapterLabel(chapter)}</span>
                           <span className="block text-caption text-muted">
                             {chapter.contentMd.trim() ? 'Cours rédigé' : 'Cours à rédiger'} · {count} fiche{count > 1 ? 's' : ''}
                           </span>
@@ -164,7 +162,7 @@ export function SubjectPage() {
                           {level !== undefined && <Badge tone="primary">{levelBadge(level)}</Badge>}
                           <Badge tone={STATUS_TONES[chapter.status]}>{STATUS_LABELS[chapter.status]}</Badge>
                         </span>
-                        <ChevronRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                        <ChevronRight size={16} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
                       </Link>
                       {chapter.contentMd.trim() && (
                         <FullScreenButton
@@ -207,7 +205,7 @@ export function SubjectPage() {
           {fiches.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">
               Aucune fiche. Crée-en une avec « Nouvelle fiche » ou{' '}
-              <Link to="/import" className="font-medium text-primary hover:underline">
+              <Link to="/import" className="font-medium text-text underline decoration-border-strong/50 underline-offset-4 hover:decoration-text">
                 importe celles rédigées avec Claude
               </Link>
               .
@@ -219,11 +217,11 @@ export function SubjectPage() {
                   <div className="flex items-center gap-1">
                     <Link
                       to={`/fiches/${fiche.id}`}
-                      className="fx-icon -ml-2 flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 transition-colors hover:bg-surface-sunken"
+                      className="-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 transition-colors hover:bg-surface-sunken"
                     >
-                      <FileText size={16} className="shrink-0 text-muted" aria-hidden="true" />
+                      <FileText size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{fiche.title}</span>
+                        <span className="block truncate text-sm font-medium">{fiche.title}</span>
                         {fiche.chapterId && chapterById.get(fiche.chapterId) && (
                           <span className="block truncate text-caption text-muted">{chapterLabel(chapterById.get(fiche.chapterId)!)}</span>
                         )}
@@ -275,7 +273,7 @@ function ItemPreview({ source }: { source: string }) {
 function FullScreenButton({ id, label, onClick }: { id: string; label: string; onClick: () => void }) {
   return (
     <Button id={id} variant="ghost" className="min-h-11 min-w-11 shrink-0" onClick={onClick} aria-label={`Ouvrir en plein écran : ${label}`} title="Ouvrir en plein écran">
-      <Maximize2 size={16} aria-hidden="true" />
+      <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />
       <span className="hidden lg:inline">Plein écran</span>
     </Button>
   );

@@ -1,12 +1,6 @@
 import { FICHE_STATUSES, type FicheStatus } from '../../lib/schemas';
 import { STATUS_LABELS } from './fiches';
 
-const activeClasses: Record<FicheStatus, string> = {
-  a_revoir: 'bg-danger-soft text-danger border-danger/40',
-  moyen: 'bg-warning-soft text-warning border-warning/40',
-  maitrise: 'bg-success-soft text-success border-success/40',
-};
-
 type Props = {
   value: FicheStatus;
   onChange: (status: FicheStatus) => void;
@@ -27,8 +21,8 @@ export function StatusPicker({ value, onChange, label, compact = false }: Props)
             type="button"
             aria-pressed={active}
             onClick={() => onChange(status)}
-            className={`fx-press rounded-full border font-semibold ${compact ? 'px-2.5 py-1 text-[0.7rem]' : 'px-3.5 py-1.5 text-caption'} ${
-              active ? activeClasses[status] : 'border-border text-muted hover:border-border-strong/60 hover:text-text'
+            className={`fx-press rounded-full border font-medium ${compact ? 'min-h-9 px-3 py-1 text-[0.75rem]' : 'min-h-11 px-4 py-1.5 text-caption sm:min-h-10'} ${
+              active ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted hover:border-border-strong/60 hover:text-text'
             }`}
           >
             {STATUS_LABELS[status]}

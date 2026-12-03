@@ -7,16 +7,16 @@ export const STATUS_LABELS: Record<FicheStatus, string> = {
   maitrise: 'Maîtrisée',
 };
 
-/** Chart color of each status (same meaning as the badges: danger, warning, success). */
+/** Chart shade of each status (V3 design): shades of ink, the more mastered the darker. */
 export const STATUS_COLORS: Record<FicheStatus, string> = {
-  a_revoir: 'rgb(var(--c-danger))',
-  moyen: 'rgb(var(--c-warning))',
-  maitrise: 'rgb(var(--c-success))',
+  a_revoir: 'rgb(var(--c-border-strong) / 0.45)',
+  moyen: 'rgb(var(--c-primary) / 0.45)',
+  maitrise: 'rgb(var(--c-primary))',
 };
 
 export const STATUS_TONES: Record<FicheStatus, BadgeTone> = {
-  a_revoir: 'danger',
-  moyen: 'warning',
+  a_revoir: 'warning',
+  moyen: 'neutral',
   maitrise: 'success',
 };
 

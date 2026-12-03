@@ -1,23 +1,26 @@
 import type { AgendaLayer } from './agenda';
 
-/** Colors of each agenda layer (text on its soft background, contrast checked in tokens.test.ts). */
+/**
+ * Look of each agenda layer (V3 design): the same quiet block for all, with a thin ink line on the left.
+ * A layer is told apart by its label (« Devoir », « Rendez-vous »…), never by a color.
+ */
 export const LAYER_CLASSES: Record<AgendaLayer, string> = {
-  echeance: 'bg-danger-soft text-danger',
-  devoir: 'bg-event-devoir-soft text-event-devoir',
-  perso: 'bg-event-perso-soft text-event-perso',
-  rdv: 'bg-event-rdv-soft text-event-rdv',
-  sortie: 'bg-event-sortie-soft text-event-sortie',
-  anniversaire: 'bg-event-anniversaire-soft text-event-anniversaire',
-  autre: 'bg-event-autre-soft text-event-autre',
+  echeance: 'border-l-2 border-primary bg-surface-sunken text-text',
+  devoir: 'border-l-2 border-primary bg-surface-sunken text-text',
+  perso: 'border-l-2 border-primary bg-surface-sunken text-text',
+  rdv: 'border-l-2 border-primary bg-surface-sunken text-text',
+  sortie: 'border-l-2 border-primary bg-surface-sunken text-text',
+  anniversaire: 'border-l-2 border-primary bg-surface-sunken text-text',
+  autre: 'border-l-2 border-primary bg-surface-sunken text-text',
 };
 
-/** Solid color of each layer, for the dots of the month. */
+/** Marker of each layer (small dots of the month, bar of a phone row): the ink for all. */
 export const LAYER_DOT_CLASSES: Record<AgendaLayer, string> = {
-  echeance: 'bg-danger',
-  devoir: 'bg-event-devoir',
-  perso: 'bg-event-perso',
-  rdv: 'bg-event-rdv',
-  sortie: 'bg-event-sortie',
-  anniversaire: 'bg-event-anniversaire',
-  autre: 'bg-event-autre',
+  echeance: 'bg-primary',
+  devoir: 'bg-primary',
+  perso: 'bg-primary',
+  rdv: 'bg-primary',
+  sortie: 'bg-primary',
+  anniversaire: 'bg-primary',
+  autre: 'bg-primary',
 };

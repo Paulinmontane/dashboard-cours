@@ -97,7 +97,7 @@ export function StudentProfileSection({ subject }: { subject: Subject }) {
       <>
         {header}
         <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted">
-          <Sparkles size={28} className="text-primary" aria-hidden="true" />
+          <Sparkles size={28} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
           <p>Note ici tes points forts et tes points faibles dans cette matière, au fil de tes copies.</p>
           <Button variant="secondary" onClick={startEditing}>
             Remplir mon profil

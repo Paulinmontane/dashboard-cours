@@ -318,7 +318,7 @@ function AutoSyncState() {
   const warning = view.phase !== 'idle' && view.phase !== 'pending' && view.phase !== 'syncing';
   return (
     <div className={`mt-3 rounded-control p-3 text-sm ${warning ? toneClasses.warning : toneClasses.success}`} role="status">
-      <p className="flex items-center gap-2 font-bold">
+      <p className="flex items-center gap-2 font-semibold">
         {warning ? <AlertTriangle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
         {warning ? 'À regarder' : 'Synchronisation active'}
       </p>
@@ -331,7 +331,7 @@ function AutoSyncState() {
         {warning && (
           <Link
             to="/synchro"
-            className="inline-flex min-h-[40px] items-center justify-center rounded-control bg-surface-raised px-3.5 text-sm font-semibold text-text"
+            className="inline-flex min-h-11 items-center justify-center rounded-control bg-surface px-4 text-sm font-medium text-text sm:min-h-10"
           >
             Voir le détail
           </Link>
@@ -449,7 +449,7 @@ function ManualExchange({ backend, user, onNotice: setNotice }: { backend: Cloud
 
       {view && status && (
         <div className={`mt-3 rounded-control p-3 text-sm ${toneClasses[view.tone]}`} role="status">
-          <p className="flex items-center gap-2 font-bold">
+          <p className="flex items-center gap-2 font-semibold">
             {view.tone === 'success' ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertTriangle size={16} aria-hidden="true" />}
             {view.title}
           </p>
