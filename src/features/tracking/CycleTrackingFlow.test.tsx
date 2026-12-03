@@ -46,6 +46,12 @@ describe('« Cycle et suivi » module', () => {
     const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
     fireEvent.click(within(nav).getByRole('link', { name: 'Cycle et suivi' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cycle et suivi' })).toBeInTheDocument();
+    // Grades and bac moved to « Moyennes »: the page points to it, and no longer has a tab for them.
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Moyennes' })).toHaveAttribute('href', '/moyennes');
+    expect(screen.getByText(/Tes notes et le bac sont dans/)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Notes' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Bac' })).toBeNull();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Sommeil', 'Écran', 'Croisements']);
 
     useAppStore.getState().updateSettings({ cycleTracking: false });
     expect(await screen.findByRole('heading', { level: 1, name: /Paulin/ })).toBeInTheDocument();

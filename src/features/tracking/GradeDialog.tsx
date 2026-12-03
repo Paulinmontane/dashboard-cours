@@ -9,7 +9,7 @@ import { showToast } from '../../ui/toast';
 import { useDismiss } from '../../ui/useDismiss';
 import { formatShortDate, todayLocal } from '../../lib/dates';
 import { newId } from '../../lib/ids';
-import type { GradeEntry } from '../../lib/schemas';
+import type { Deadline, GradeEntry } from '../../lib/schemas';
 import { useAppStore } from '../../store/useAppStore';
 import { DEADLINE_TYPE_LABELS } from '../deadlines/deadlines';
 import { sortSubjects } from '../subjects/subjects';
@@ -18,10 +18,11 @@ import { formatDecimal, gradedCopyOf, pastDeadlines, readGradeInput, type GradeI
 const QUICK_SCALES = ['20', '10', '40', '100'];
 const undoAction = { label: 'Annuler', run: () => useAppStore.getState().undo() };
 
-type Props = { grade?: GradeEntry; onClose: () => void };
+/** `deadline`: a past test the mark is for (« Saisir la note »): the subject, the date and the title start from it. */
+type Props = { grade?: GradeEntry; deadline?: Deadline; onClose: () => void };
 
 /** Adds or corrects a grade: on any scale, with its coefficient, optionally from a past deadline (P2-M10). */
-export function GradeDialog({ grade, onClose }: Props) {
+export function GradeDialog({ grade, deadline, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose);
   const subjects = sortSubjects(useAppStore((s) => s.subjects));
@@ -30,15 +31,15 @@ export function GradeDialog({ grade, onClose }: Props) {
   const upsert = useAppStore((s) => s.upsertGrade);
   const remove = useAppStore((s) => s.deleteGrade);
   const today = todayLocal();
-  const [subjectId, setSubjectId] = useState(grade?.subjectId ?? subjects[0]?.id ?? '');
+  const [subjectId, setSubjectId] = useState(grade?.subjectId ?? deadline?.subjectId ?? subjects[0]?.id ?? '');
   const [input, setInput] = useState<GradeInput>({
     value: grade ? formatDecimal(grade.grade.value) : '',
     outOf: grade ? formatDecimal(grade.grade.outOf) : '20',
     coef: formatDecimal(grade?.coef ?? 1),
   });
-  const [date, setDate] = useState(grade?.date ?? today);
-  const [title, setTitle] = useState(grade?.title ?? '');
-  const [deadlineId, setDeadlineId] = useState(grade?.deadlineId ?? '');
+  const [date, setDate] = useState(grade?.date ?? deadline?.date ?? today);
+  const [title, setTitle] = useState(grade?.title ?? deadline?.title ?? '');
+  const [deadlineId, setDeadlineId] = useState(grade?.deadlineId ?? deadline?.id ?? '');
   const [errors, setErrors] = useState<Partial<Record<keyof GradeInput | 'subject', string>>>({});
   const choices = pastDeadlines(deadlines, subjectId, today);
   const copy = gradedCopyOf(copies, deadlineId || undefined);
@@ -51,11 +52,11 @@ export function GradeDialog({ grade, onClose }: Props) {
   function chooseDeadline(id: string) {
     const previous = deadlines.find((d) => d.id === deadlineId);
     setDeadlineId(id);
-    const deadline = deadlines.find((d) => d.id === id);
-    if (!deadline) return;
-    setDate(deadline.date);
+    const chosen = deadlines.find((d) => d.id === id);
+    if (!chosen) return;
+    setDate(chosen.date);
     // The title follows the deadline unless it was typed by hand.
-    if (!title.trim() || title === previous?.title) setTitle(deadline.title);
+    if (!title.trim() || title === previous?.title) setTitle(chosen.title);
   }
 
   function save(event: FormEvent) {
@@ -91,7 +92,7 @@ export function GradeDialog({ grade, onClose }: Props) {
       <form onSubmit={save} className="-mx-1 flex max-h-[78vh] flex-col gap-4 overflow-y-auto px-1" noValidate>
         <div>
           <h2 id="grade-title" className="text-heading text-brand">
-            {grade ? 'Corriger la note' : 'Ajouter une note'}
+            {grade ? 'Corriger la note' : deadline ? `Saisir la note : ${deadline.title}` : 'Ajouter une note'}
           </h2>
           <p id="grade-hint" className="mt-1 text-sm text-muted">
             Sur 20, 10, 40… avec son coefficient. Virgule acceptée (14,5).
@@ -132,7 +133,7 @@ export function GradeDialog({ grade, onClose }: Props) {
               type="button"
               aria-pressed={input.outOf === scale}
               onClick={() => patch('outOf', scale)}
-              className={`min-h-[36px] rounded-full border px-3 text-caption font-semibold ${
+              className={`min-h-11 rounded-full border px-4 text-caption font-medium sm:min-h-9 ${
                 input.outOf === scale ? 'border-primary/40 bg-primary-soft text-primary' : 'border-border text-muted hover:text-text'
               }`}
             >
