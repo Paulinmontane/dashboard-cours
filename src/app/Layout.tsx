@@ -14,6 +14,8 @@ import { useDismiss } from '../ui/useDismiss';
 import { useAppStore } from '../store/useAppStore';
 import { isNavActive, navItemsFor, type NavItem } from './navigation';
 import { UpdateNotice } from './UpdateNotice';
+import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
+import { useWelcome } from '../features/welcome/welcome';
 
 const MAIN_ID = 'contenu';
 
@@ -167,8 +169,11 @@ export function Layout() {
   // « Cycle et suivi » (P2-M10) is listed only when the account turned it on.
   const cycleTracking = useAppStore((s) => s.settings.cycleTracking === true);
   const items = navItemsFor({ cycleTracking });
+  const welcomeDone = useWelcome((s) => s.done);
   return (
     <div className="flex min-h-screen">
+      {/* « Bonjour Paulin »: once per opening of the site, never on a change of page. */}
+      {!welcomeDone && <WelcomeScreen />}
       {/* A button rather than a "#contenu" link: with HashRouter, a hash link would change the route. */}
       <button
         type="button"

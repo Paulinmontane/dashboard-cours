@@ -34,7 +34,7 @@ describe('« Cycle et suivi » module', () => {
 
   it('has no address when off: « /suivi » goes back to the home screen', () => {
     renderAt('/suivi');
-    expect(screen.getByRole('heading', { level: 1, name: 'Aujourd’hui' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Paulin/ })).toBeInTheDocument();
   });
 
   it('appears in the menu and at its address once turned on in the settings, and hides again when turned off', async () => {
@@ -48,7 +48,7 @@ describe('« Cycle et suivi » module', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Cycle et suivi' })).toBeInTheDocument();
 
     useAppStore.getState().updateSettings({ cycleTracking: false });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Aujourd’hui' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /Paulin/ })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Navigation principale' })).queryByText(/Cycle et suivi/)).toBeNull();
     // Turned off, the data is kept.
     expect(useAppStore.getState().grades).toHaveLength(1);

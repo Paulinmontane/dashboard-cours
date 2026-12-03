@@ -16,7 +16,7 @@ import { formatDuration, sessionLine, sessionsOn, weekMinutes, weekSummary } fro
 import { weekReviewLines } from './weekReview';
 
 /**
- * Time really spent revising: minutes per day of the week (« Cette semaine »), time per subject, the summary
+ * Time really spent revising: minutes per day of the week (« Temps de révision »), time per subject, the summary
  * of the week and today's sessions. Durations only, never a time of day.
  */
 export function StudyWeekCard({ today, className = '' }: { today: string; className?: string }) {
@@ -35,7 +35,7 @@ export function StudyWeekCard({ today, className = '' }: { today: string; classN
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="study-week-title" className="text-heading text-brand">
-            {thisWeek ? 'Cette semaine' : 'Semaine'}
+            {thisWeek ? 'Temps de révision' : 'Semaine'}
           </h2>
           <p className="mt-0.5 text-caption text-muted">
             {formatWeekRange(monday)} · <span className="font-medium text-text">{formatDuration(summary.total)}</span> de révision
