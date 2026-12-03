@@ -4,6 +4,7 @@ import {
   CalendarClock,
   CalendarRange,
   ClipboardPaste,
+  GraduationCap,
   Home,
   ListChecks,
   Settings,
@@ -30,6 +31,7 @@ export const navItems: NavItem[] = [
   { to: '/planning', label: 'Planning', icon: ListChecks, inBottomBar: true },
   { to: '/echeances', label: 'Échéances', icon: CalendarClock, inBottomBar: true },
   { to: '/matieres', label: 'Matières', icon: BookOpen, alsoActiveOn: ['/fiches/', '/chapitres/'] },
+  { to: '/moyennes', label: 'Moyennes', icon: GraduationCap },
   { to: '/import', label: 'Importer', icon: ClipboardPaste },
   { to: '/parametres', label: 'Paramètres', icon: Settings },
 ];

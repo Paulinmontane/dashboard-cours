@@ -1,4 +1,4 @@
-// « Bac » tab of « Cycle et suivi » (P2-M27): projection from the grades, a known mark typed with a French comma,
+// Bac of the « Moyennes » page (P2-M27, was a tab of « Cycle et suivi »): projection from the grades, a known mark typed with a French comma,
 // the settings (maths expertes brings the total to 102, trimesters).
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -8,17 +8,17 @@ import { useAppStore } from '../../store/useAppStore';
 import { makeGrade, makeSubject } from '../../test/fixtures';
 import { DEFAULT_SETTINGS } from '../../lib/schemas';
 import { todayLocal } from '../../lib/dates';
-import { TrackingPage } from './TrackingPage';
+import { GradesPage } from '../grades/GradesPage';
 
 function renderBac() {
   return render(
-    <MemoryRouter initialEntries={['/suivi?onglet=bac']}>
-      <TrackingPage />
+    <MemoryRouter initialEntries={['/moyennes']}>
+      <GradesPage />
     </MemoryRouter>,
   );
 }
 
-describe('bac tab', () => {
+describe('bac on the Moyennes page', () => {
   beforeEach(() => {
     localStorage.clear();
     const today = todayLocal();
