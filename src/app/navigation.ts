@@ -1,9 +1,11 @@
 import {
   Activity,
   BookOpen,
+  Brain,
   CalendarClock,
   CalendarRange,
   ClipboardPaste,
+  GraduationCap,
   Home,
   ListChecks,
   Settings,
@@ -12,7 +14,7 @@ import {
 
 /**
  * `alsoActiveOn`: other path prefixes that belong to this section (e.g. a fiche belongs to "Matières").
- * `inBottomBar`: one of the five entries of the phone navigation bar (the others go under « Plus »).
+ * `inBottomBar`: one of the four entries of the phone navigation bar, beside « Plus » (the others go under « Plus »).
  */
 export type NavItem = {
   to: string;
@@ -27,9 +29,12 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { to: '/', label: "Aujourd’hui", icon: Home, end: true, inBottomBar: true },
   { to: '/agenda', label: 'Agenda', icon: CalendarRange, inBottomBar: true },
-  { to: '/planning', label: 'Planning', icon: ListChecks, inBottomBar: true },
+  // V3: the space where fiches and revisions are noted, one tap away on the phone.
+  { to: '/revisions', label: 'Révisions', icon: Brain, inBottomBar: true },
+  { to: '/planning', label: 'Planning', icon: ListChecks },
   { to: '/echeances', label: 'Échéances', icon: CalendarClock, inBottomBar: true },
-  { to: '/matieres', label: 'Matières', icon: BookOpen, alsoActiveOn: ['/fiches/', '/chapitres/'], inBottomBar: true },
+  { to: '/matieres', label: 'Matières', icon: BookOpen, alsoActiveOn: ['/fiches/', '/chapitres/'] },
+  { to: '/moyennes', label: 'Moyennes', icon: GraduationCap },
   { to: '/import', label: 'Importer', icon: ClipboardPaste },
   { to: '/parametres', label: 'Paramètres', icon: Settings },
 ];

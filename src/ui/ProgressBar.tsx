@@ -1,25 +1,23 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { motionTokens } from './tokens';
-
 type Props = {
   /** From 0 to 1. */
   value: number;
   label: string;
+  /** Ink by default (the single accent); the state colors only when the bar means a state. */
   tone?: 'primary' | 'warning' | 'success' | 'danger';
   className?: string;
+  /** Kept for compatibility: the bar no longer fills itself, it is drawn at its value. */
   delay?: number;
 };
 
 const fills = {
-  primary: 'bg-gradient-to-r from-primary via-primary-strong to-accent-strong',
+  primary: 'bg-primary',
   warning: 'bg-warning',
   success: 'bg-success',
   danger: 'bg-danger',
 };
 
-/** Bar that fills from the left (clip-path only, no width animation). */
-export function ProgressBar({ value, label, tone = 'primary', className = 'h-2', delay = 0.15 }: Props) {
-  const reduce = useReducedMotion();
+/** Thin progress bar: a hairline track and an ink fill (static, no animation). */
+export function ProgressBar({ value, label, tone = 'primary', className = 'h-1.5' }: Props) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <div
@@ -30,12 +28,7 @@ export function ProgressBar({ value, label, tone = 'primary', className = 'h-2',
       aria-valuemax={100}
       aria-valuenow={percent}
     >
-      <motion.div
-        className={`h-full w-full rounded-full ${fills[tone]}`}
-        initial={reduce ? false : { clipPath: 'inset(0 100% 0 0 round 9999px)' }}
-        animate={{ clipPath: `inset(0 ${100 - percent}% 0 0 round 9999px)` }}
-        transition={{ duration: motionTokens.bars, ease: motionTokens.easeOut, delay }}
-      />
+      <div className={`h-full rounded-full ${fills[tone]}`} style={{ width: `${percent}%` }} />
     </div>
   );
 }

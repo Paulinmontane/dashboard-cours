@@ -46,7 +46,7 @@ export function ProfilesCard({ subject }: { subject: Subject }) {
 
   return (
     <Card aria-label="Profils">
-      <div role="tablist" aria-label="Profils" className="mb-4 grid grid-cols-2 rounded-control border border-border bg-surface-sunken p-1" onKeyDown={onKeyDown}>
+      <div role="tablist" aria-label="Profils" className="mb-4 grid grid-cols-2 rounded-control bg-surface-sunken p-1" onKeyDown={onKeyDown}>
         {TABS.map(({ id, label }) => (
           <button
             key={id}
@@ -57,8 +57,8 @@ export function ProfilesCard({ subject }: { subject: Subject }) {
             aria-controls={`profiles-panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
             onClick={() => choose(id)}
-            className={`fx-press min-h-11 rounded-[0.55rem] px-3 text-sm font-semibold ${
-              tab === id ? 'border border-border bg-surface-raised text-text shadow-card' : 'text-muted hover:text-text'
+            className={`fx-press min-h-11 rounded-[0.55rem] px-3 text-sm font-medium sm:min-h-10 ${
+              tab === id ? 'bg-surface text-text shadow-card' : 'text-muted hover:text-text'
             }`}
           >
             {label}

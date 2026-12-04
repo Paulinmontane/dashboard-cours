@@ -26,7 +26,7 @@ function heading(date: string, today: string): string {
 /** The week on a phone: one section per day, the day's items one under the other (no sideways scrolling). */
 export function WeekList({ days, today, holidays, onOpen, onMenu, onCreate }: Props) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {days.map(({ date, rows }) => {
         const title = heading(date, today);
         const holiday = holidayOn(date, holidays);
@@ -35,10 +35,10 @@ export function WeekList({ days, today, holidays, onOpen, onMenu, onCreate }: Pr
             key={date}
             data-date={date}
             aria-label={title}
-            className={`surface-card rounded-card border p-2 ${date === today ? 'border-primary/60' : 'border-border'}`}
+            className={`surface-card rounded-card border p-2 ${date === today ? 'border-primary' : 'border-border'}`}
           >
             <div className="flex items-center justify-between gap-2 px-2">
-              <h2 className={`text-sm font-bold ${date === today ? 'text-primary' : 'text-brand'}`}>{title}</h2>
+              <h2 className={`text-sm ${date === today ? 'font-semibold text-text' : 'font-medium text-muted'}`}>{title}</h2>
               <button
                 type="button"
                 onClick={(event) => onCreate(date, event.currentTarget)}

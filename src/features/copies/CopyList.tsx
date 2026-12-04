@@ -6,6 +6,7 @@ import { Award, FileStack, Plus } from 'lucide-react';
 import { Badge } from '../../ui/Badge';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
+import { Segmented } from '../../ui/Segmented';
 import { formatShortDate } from '../../lib/dates';
 import type { Copy, CopyKind, Subject } from '../../lib/schemas';
 import { useAppStore } from '../../store/useAppStore';
@@ -76,21 +77,14 @@ export function CopiesCard({ subject }: { subject: Subject }) {
         </Link>
       </div>
       {mine.length > 0 && (
-        <div role="group" aria-label="Afficher" className="mb-3 grid grid-cols-3 rounded-control border border-border bg-surface-sunken p-1">
-          {FILTERS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={filter === id}
-              onClick={() => setFilter(id)}
-              className={`fx-press min-h-10 rounded-[0.55rem] px-2 text-sm font-semibold ${
-                filter === id ? 'border border-border bg-surface-raised text-text shadow-card' : 'text-muted hover:text-text'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Afficher"
+          wide
+          className="mb-4"
+          options={FILTERS.map(({ id, label }) => ({ value: id, label }))}
+          value={filter}
+          onChange={setFilter}
+        />
       )}
       {mine.length === 0 ? (
         <EmptyState
@@ -119,8 +113,8 @@ export function ReferenceCopies({ subject }: { subject: Subject }) {
   return (
     <section aria-labelledby="reference-copies-title" className="mt-5 border-t border-border pt-4">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 id="reference-copies-title" className="flex items-center gap-1.5 text-sm font-bold text-brand">
-          <Award size={16} aria-hidden="true" /> Copies de référence
+        <h3 id="reference-copies-title" className="flex items-center gap-1.5 text-sm font-semibold text-text">
+          <Award size={16} strokeWidth={1.75} aria-hidden="true" /> Copies de référence
         </h3>
         <Link to={`/matieres/${subject.id}/copies/nouvelle?type=reference`} className={linkButtonClass} aria-label="Ajouter une copie de référence">
           <Plus size={16} aria-hidden="true" /> Ajouter

@@ -31,7 +31,7 @@ function InlineNodes({ nodes }: { nodes: Inline[] }) {
             return <MathTex key={index} tex={node.tex} display={node.display} />;
           case 'link':
             return (
-              <a key={index} href={node.href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
+              <a key={index} href={node.href} target="_blank" rel="noopener noreferrer" className="font-medium text-text underline decoration-border-strong/50 underline-offset-4 hover:decoration-text">
                 <InlineNodes nodes={node.children} />
               </a>
             );
@@ -49,7 +49,7 @@ function BlockNode({ block, compact = false }: { block: Block; compact?: boolean
     case 'heading': {
       const Tag = `h${block.level}` as const;
       return (
-        <Tag className={`mt-6 mb-2 font-bold text-brand first:mt-0 ${headingClasses[block.level - 1]}`}>
+        <Tag className={`mt-6 mb-2 font-semibold text-brand first:mt-0 ${headingClasses[block.level - 1]}`}>
           <InlineNodes nodes={block.children} />
         </Tag>
       );
@@ -63,7 +63,7 @@ function BlockNode({ block, compact = false }: { block: Block; compact?: boolean
     case 'list': {
       const Tag = block.ordered ? 'ol' : 'ul';
       return (
-        <Tag className={`${compact ? 'my-1' : 'my-2.5'} pl-5 marker:text-primary ${block.ordered ? 'list-decimal' : 'list-disc'}`}>
+        <Tag className={`${compact ? 'my-1' : 'my-2.5'} pl-5 marker:text-muted ${block.ordered ? 'list-decimal' : 'list-disc'}`}>
           {block.items.map((item, index) => (
             <li key={index} style={{ marginLeft: `${item.depth * 1.25}rem` }} className={`${compact ? 'my-0.5' : 'my-1'} leading-relaxed`}>
               <InlineNodes nodes={item.children} />
@@ -74,7 +74,7 @@ function BlockNode({ block, compact = false }: { block: Block; compact?: boolean
     }
     case 'quote':
       return (
-        <blockquote className={`${compact ? 'my-1' : 'my-4'} rounded-r-control border-l-2 border-primary/60 bg-primary-soft/40 py-2 pl-4 pr-3 text-text`}>
+        <blockquote className={`${compact ? 'my-1' : 'my-4'} rounded-r-control border-l-2 border-primary bg-surface-sunken py-2 pl-4 pr-3 text-text`}>
           <InlineNodes nodes={block.children} />
         </blockquote>
       );

@@ -138,7 +138,7 @@ describe('time revised (P2-M18)', () => {
     expect(useAppStore.getState().studySessions).toEqual([
       expect.objectContaining({ date: '2026-11-30', durationMin: 45, subjectId: 'maths', type: 'exercices' }),
     ]);
-    const week = screen.getByRole('region', { name: 'Cette semaine' });
+    const week = screen.getByRole('region', { name: 'Temps de révision' });
     const chart = within(week).getByRole('list', { name: /Temps de révision par jour/ });
     expect(within(chart).getByLabelText('Lundi 30 novembre 2026 : 45 min')).toBeInTheDocument();
     expect(within(week).getByRole('progressbar', { name: 'Maths : 45 min' })).toBeInTheDocument();

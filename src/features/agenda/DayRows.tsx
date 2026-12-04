@@ -1,7 +1,5 @@
 import { Check } from 'lucide-react';
-import { subjectDisplay } from '../../lib/color';
 import type { Point } from '../../ui/FloatingPanel';
-import { useTheme } from '../../ui/useTheme';
 import { useLongPress } from '../../ui/useTouchGestures';
 import { LAYER_DOT_CLASSES } from './layerStyles';
 import type { DayRow } from './phoneAgenda';
@@ -14,10 +12,8 @@ type RowProps = {
 
 /** One line of a day: tap to open, long press (or right click) for the menu. */
 function DayRowButton({ row, onOpen, onMenu }: RowProps) {
-  const theme = useTheme();
   const press = useLongPress((point) => onMenu(row, point));
   const time = row.allDay ? 'Journée' : `${row.start}–${row.end}`;
-  const barColor = row.color ? subjectDisplay(row.color, theme).color : undefined;
   return (
     <button
       type="button"
@@ -29,20 +25,19 @@ function DayRowButton({ row, onOpen, onMenu }: RowProps) {
     >
       <span
         aria-hidden="true"
-        className={`w-1 shrink-0 rounded-full ${barColor ? '' : row.layer ? LAYER_DOT_CLASSES[row.layer] : 'bg-border-strong'}`}
-        style={barColor ? { backgroundColor: barColor } : undefined}
+        className={`w-0.5 shrink-0 rounded-full ${row.layer ? LAYER_DOT_CLASSES[row.layer] : 'bg-border-strong'}`}
       />
-      <span aria-hidden="true" className="w-[4.6rem] shrink-0 text-xs font-semibold tabular-nums text-muted">
+      <span aria-hidden="true" className="w-[4.6rem] shrink-0 text-xs font-medium tabular-nums text-muted">
         {row.allDay ? <span className="uppercase">Journée</span> : (
           <>
             {row.start}
             <br />
-            <span className="font-normal opacity-80">{row.end}</span>
+            <span className="font-normal">{row.end}</span>
           </>
         )}
       </span>
-      <span className={`min-w-0 flex-1 ${row.done ? 'line-through opacity-60' : ''}`}>
-        <span className="block break-words text-sm font-semibold">{row.label}</span>
+      <span className={`min-w-0 flex-1 ${row.done ? 'text-muted line-through' : ''}`}>
+        <span className="block break-words text-sm font-medium">{row.label}</span>
         {row.detail && !row.allDay && <span className="block truncate text-xs text-muted">{row.detail}</span>}
       </span>
       {row.done && <Check size={16} aria-hidden="true" className="mt-1 shrink-0 text-success" />}

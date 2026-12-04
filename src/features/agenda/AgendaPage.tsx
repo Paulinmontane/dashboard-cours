@@ -1,6 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { motion } from 'framer-motion';
 import { useShallow } from 'zustand/react/shallow';
 import { CalendarArrowDown, CheckCircle2, ChevronLeft, ChevronRight, Ellipsis, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../../ui/Button';
@@ -9,6 +8,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { ContextMenu, type MenuItem } from '../../ui/ContextMenu';
 import { FloatingPanel, type Point } from '../../ui/FloatingPanel';
 import { PageHeader } from '../../ui/PageHeader';
+import { Segmented } from '../../ui/Segmented';
 import { showToast } from '../../ui/toast';
 import { COMPACT_QUERY, useMediaQuery } from '../../ui/useMediaQuery';
 import { useSwipe } from '../../ui/useTouchGestures';
@@ -43,7 +43,6 @@ import {
   type AgendaLayer,
 } from './agenda';
 import { DayPanel, EntryEditor, EventCreator, type DeleteRequest } from './AgendaPanels';
-import { LAYER_CLASSES } from './layerStyles';
 import { buildCalendarFile, calendarFileName } from './calendarExport';
 import { removeEvent, toggleEventDone } from './eventActions';
 import { EveningReview } from './EveningReview';
@@ -284,8 +283,8 @@ export function AgendaPage() {
           type="button"
           aria-pressed={visible.has(layer)}
           onClick={() => toggleLayer(layer)}
-          className={`fx-press rounded-full border px-2.5 text-caption font-semibold ${compact ? 'min-h-9' : 'py-1'} ${
-            visible.has(layer) ? `border-transparent ${LAYER_CLASSES[layer]}` : 'border-border text-muted line-through'
+          className={`fx-press rounded-full border px-3 text-caption font-medium ${compact ? 'min-h-9' : 'py-1'} ${
+            visible.has(layer) ? 'border-border-strong/50 bg-surface-sunken text-text' : 'border-border text-muted line-through'
           }`}
         >
           {AGENDA_LAYER_LABELS[layer]}
@@ -357,32 +356,13 @@ export function AgendaPage() {
       />
 
       <div className={`mb-3 flex flex-wrap items-center gap-3 ${compact ? 'flex-col items-stretch' : ''}`}>
-        <div
-          role="group"
-          aria-label="Vue"
-          className={`rounded-control border border-border bg-surface-sunken p-1 ${compact ? 'grid grid-cols-4' : 'inline-flex'}`}
-        >
-          {VIEWS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={view === id}
-              onClick={() => go({ vue: id })}
-              className={`fx-press relative rounded-[0.55rem] px-3.5 text-sm font-semibold ${compact ? 'min-h-11' : 'py-1.5'} ${
-                view === id ? 'text-text' : 'text-muted hover:text-text'
-              }`}
-            >
-              {view === id && (
-                <motion.span
-                  layoutId="agenda-view-pill"
-                  className="absolute inset-0 rounded-[0.55rem] border border-border bg-surface-raised shadow-card"
-                  transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                />
-              )}
-              <span className="relative">{label}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Vue"
+          wide={compact}
+          options={VIEWS.map(({ id, label }) => ({ value: id, label }))}
+          value={view}
+          onChange={(id) => go({ vue: id })}
+        />
         {compact ? (
           <details className="group">
             <summary className="flex min-h-9 cursor-pointer select-none items-center text-sm font-medium text-muted">

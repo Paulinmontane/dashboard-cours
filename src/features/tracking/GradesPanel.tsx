@@ -1,50 +1,58 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
-import { BookOpen, FileText, GraduationCap, Pencil, Plus } from 'lucide-react';
-import { AnimatedBars } from '../../ui/AnimatedBars';
-import { AnimatedNumber } from '../../ui/AnimatedNumber';
+import { FileText, GraduationCap, Pencil, Plus } from 'lucide-react';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
-import { inputClass } from '../../ui/styles';
-import { useMediaQuery } from '../../ui/useMediaQuery';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
-import { formatLongDate, formatShortDate } from '../../lib/dates';
-import type { GradeEntry } from '../../lib/schemas';
-import { capitalizeFirst } from '../../lib/text';
+import { ProgressBar } from '../../ui/ProgressBar';
+import { formatShortDate, todayLocal } from '../../lib/dates';
+import type { Deadline, GradeEntry } from '../../lib/schemas';
+import { subjectIcon } from '../../lib/subjectIcon';
 import { useAppStore } from '../../store/useAppStore';
 import { formatGrade } from '../copies/copies';
+import { DEADLINE_TYPE_LABELS } from '../deadlines/deadlines';
+import { deadlinesToEnter } from '../grades/toEnter';
 import { sortSubjects } from '../subjects/subjects';
-import { GradeDialog } from './GradeDialog';
-import { averages, countedGrades, dayMonth, formatAverage, formatDecimal, gradeItems, on20, type GradeItem } from './tracking';
+import { averages, countedGrades, dayMonth, formatAverage, formatDecimal, gradeItems, type GradeItem } from './tracking';
 
-/** Grades shown in the evolution chart (the latest ones). */
-const EVOLUTION_COUNT = 12;
+/** What the grade dialog opens on: a grade to correct, a past test to give a mark to, or nothing (a new grade). */
+export type GradeTarget = { grade?: GradeEntry; deadline?: Deadline };
 
-/** Grades and estimated averages (P2-M10): entered here, or taken from the graded copies without typing them again. */
-export function GradesPanel() {
-  const data = useAppStore(useShallow((s) => ({ subjects: s.subjects, grades: s.grades, copies: s.copies })));
-  const theme = useTheme();
-  const narrow = !useMediaQuery('(min-width: 640px)');
-  const [editing, setEditing] = useState<GradeEntry | 'new'>();
-  const [filter, setFilter] = useState('');
+/** Notes shown before « Voir toutes les notes ». */
+const RECENT_COUNT = 6;
+
+/** « Du 12/09 au 24/11 » : the period the grades cover, from the first to the last grade. */
+function periodOf(items: readonly GradeItem[]): string {
+  const dates = items.map((item) => item.date).sort();
+  if (dates.length === 0) return 'Pas encore de note.';
+  const first = dates[0]!;
+  const last = dates[dates.length - 1]!;
+  const count = `${dates.length} note${dates.length > 1 ? 's' : ''}`;
+  return first === last ? `Le ${dayMonth(first)} · ${count}` : `Du ${dayMonth(first)} au ${dayMonth(last)} · ${count}`;
+}
+
+/**
+ * Grades and estimated averages (P2-M10), on the « Moyennes » page: the general average, the tests waiting for their
+ * mark, the average of each subject and the latest grades. Entered here, or taken from the graded copies without typing them again.
+ */
+export function GradesPanel({ onEdit }: { onEdit: (target: GradeTarget) => void }) {
+  const data = useAppStore(useShallow((s) => ({ subjects: s.subjects, grades: s.grades, copies: s.copies, deadlines: s.deadlines })));
+  const [showAll, setShowAll] = useState(false);
   const subjects = sortSubjects(data.subjects);
   const items = gradeItems(data);
   const result = averages(items, subjects);
   const subjectOf = (id: string) => subjects.find((s) => s.id === id);
-  const colorOf = (id: string) => subjectDisplay(subjectOf(id)?.color, theme).color;
 
   if (subjects.length === 0) {
     return (
       <EmptyState
-        icon={BookOpen}
+        icon={GraduationCap}
         title="Ajoute d’abord tes matières"
         text="Une note appartient à une matière : crée tes matières (avec leur coefficient) pour calculer tes moyennes."
         action={
-          <Link to="/matieres" className="text-sm font-semibold text-primary underline-offset-2 hover:underline">
+          <Link to="/matieres" className="text-sm font-medium text-text underline decoration-border-strong underline-offset-4">
             Aller aux matières
           </Link>
         }
@@ -52,38 +60,55 @@ export function GradesPanel() {
     );
   }
 
-  const counted = countedGrades(items);
-  const evolution = counted.filter((item) => !filter || item.subjectId === filter).slice(-EVOLUTION_COUNT);
+  const toEnter = deadlinesToEnter(data, todayLocal());
   const latestFirst = [...items].reverse();
+  const shown = showAll ? latestFirst : latestFirst.slice(0, RECENT_COUNT);
 
   return (
     <>
       <Card aria-labelledby="general-average-title">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 id="general-average-title" className="flex items-center gap-2 text-heading text-brand">
-              Moyenne générale <Badge tone="primary">estimation</Badge>
-            </h2>
-            <p className="mt-2 text-[2.5rem] font-bold leading-none tracking-tight tabular-nums text-text">
-              {result.general === null ? (
-                <span aria-label="Pas encore de moyenne">—</span>
-              ) : (
-                <>
-                  <AnimatedNumber value={result.general} decimals={2} format={(n) => formatDecimal(n)} />
-                  <span className="text-xl font-semibold text-muted">/20</span>
-                </>
-              )}
-            </p>
-          </div>
-          <Button onClick={() => setEditing('new')} className="min-h-[44px]">
-            <Plus size={16} aria-hidden="true" /> Ajouter une note
-          </Button>
-        </div>
+        <h2 id="general-average-title" className="flex items-center gap-2 text-heading text-brand">
+          Moyenne générale <Badge>estimation</Badge>
+        </h2>
+        <p className="mt-3 text-hero tabular-nums text-brand">
+          {result.general === null ? (
+            <span aria-label="Pas encore de moyenne">—</span>
+          ) : (
+            <>
+              {formatDecimal(result.general)}
+              <span className="text-heading font-medium text-muted">/20</span>
+            </>
+          )}
+        </p>
+        <p className="mt-2 text-sm tabular-nums text-muted">{periodOf(countedGrades(items))}</p>
         <p className="mt-3 text-caption text-muted">
           Moyenne des matières pondérée par leurs coefficients. Le calcul du lycée peut différer (notes non saisies, arrondis, règles du
           conseil de classe). Les notes de tes copies comptent aussi, sans les ressaisir.
         </p>
       </Card>
+
+      {toEnter.length > 0 && (
+        <Card flush aria-labelledby="to-enter-title">
+          <h2 id="to-enter-title" className="px-5 pt-5 text-heading text-brand sm:px-6 sm:pt-6">
+            Notes à saisir
+          </h2>
+          <ul className="mt-2 divide-y divide-border/70">
+            {toEnter.map((deadline) => (
+              <li key={deadline.id} className="flex min-h-[56px] items-center gap-3 px-5 py-2 sm:px-6">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{deadline.title}</span>
+                  <span className="block truncate text-caption tabular-nums text-muted">
+                    {subjectOf(deadline.subjectId)?.name ?? 'Matière'} · {DEADLINE_TYPE_LABELS[deadline.type]} · {formatShortDate(deadline.date)}
+                  </span>
+                </span>
+                <Button variant="secondary" onClick={() => onEdit({ deadline })} className="min-h-11 shrink-0" aria-label={`Saisir la note : ${deadline.title}`}>
+                  Saisir la note
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {items.length === 0 ? (
         <EmptyState
@@ -91,7 +116,7 @@ export function GradesPanel() {
           title="Aucune note pour l’instant"
           text="Ajoute ta première note, sur 20, sur 10 ou sur un autre barème, avec son coefficient."
           action={
-            <Button onClick={() => setEditing('new')} className="min-h-[44px]">
+            <Button onClick={() => onEdit({})} className="min-h-11">
               <Plus size={16} aria-hidden="true" /> Ajouter une note
             </Button>
           }
@@ -103,97 +128,71 @@ export function GradesPanel() {
               Par matière
             </h2>
             <p className="mt-0.5 text-caption text-muted">Sur 20, « — » quand la matière n’a pas encore de note.</p>
-            <AnimatedBars
-              className="mt-4"
-              orientation="horizontal"
-              max={20}
-              label="Moyenne estimée par matière, sur 20"
-              data={result.bySubject.map((line) => {
+            <ul aria-label="Moyenne estimée par matière, sur 20" className="mt-4 flex flex-col gap-3">
+              {result.bySubject.map((line) => {
                 const subject = subjectOf(line.subjectId)!;
-                return {
-                  label: subject.name,
-                  value: line.average ?? 0,
-                  valueLabel: formatAverage(line.average),
-                  title: `${subject.name}, coef. ${formatDecimal(subject.coef)} : ${line.count === 0 ? 'pas de note' : `${line.count} note${line.count > 1 ? 's' : ''}`}`,
-                  color: colorOf(line.subjectId),
-                };
+                const Icon = subjectIcon(subject.name);
+                const noteCount = line.count === 0 ? 'pas de note' : `${line.count} note${line.count > 1 ? 's' : ''}`;
+                return (
+                  <li
+                    key={line.subjectId}
+                    aria-label={`${subject.name}, coef. ${formatDecimal(subject.coef)} : ${noteCount} : ${formatAverage(line.average)}`}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-sm"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Icon size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted" />
+                      <span className="truncate">{subject.name}</span>
+                      <span className="shrink-0 text-caption tabular-nums text-muted">coef. {formatDecimal(subject.coef)}</span>
+                    </span>
+                    <span className="font-medium tabular-nums">{formatAverage(line.average)}</span>
+                    <span className="col-span-2" aria-hidden="true">
+                      <ProgressBar value={(line.average ?? 0) / 20} label={subject.name} className="h-1" />
+                    </span>
+                  </li>
+                );
               })}
-            />
-          </Card>
-
-          <Card aria-labelledby="grades-evolution-title">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 id="grades-evolution-title" className="text-heading text-brand">
-                  Évolution
-                </h2>
-                <p className="mt-0.5 text-caption text-muted">Tes {EVOLUTION_COUNT} dernières notes, ramenées sur 20.</p>
-              </div>
-              <label className="sr-only" htmlFor="grades-filter">
-                Matière du graphique
-              </label>
-              <div className="w-full sm:w-60">
-                <select id="grades-filter" className={inputClass} value={filter} onChange={(e) => setFilter(e.target.value)}>
-                  <option value="">Toutes les matières</option>
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            {evolution.length === 0 ? (
-              <p className="mt-4 text-sm text-muted">Pas encore de note dans cette matière.</p>
-            ) : (
-              <AnimatedBars
-                className="mt-4"
-                height={140}
-                max={20}
-                replayKey={filter}
-                label={`Évolution des notes sur 20${filter ? `, ${subjectOf(filter)?.name ?? ''}` : ''}`}
-                data={evolution.map((item, index) => ({
-                  // On a phone, twelve dates side by side would overlap: one in two, counted from the latest.
-                  label: narrow && evolution.length > 6 && (evolution.length - 1 - index) % 2 === 1 ? '' : dayMonth(item.date),
-                  value: on20(item.grade),
-                  valueLabel: `${formatDecimal(on20(item.grade), 1)}/20`,
-                  title: `${subjectOf(item.subjectId)?.name ?? 'Matière'} · ${item.title ?? 'Note'} · ${capitalizeFirst(formatLongDate(item.date))}`,
-                  color: colorOf(item.subjectId),
-                }))}
-              />
-            )}
+            </ul>
           </Card>
 
           <Card aria-labelledby="grades-list-title" flush>
-            <h2 id="grades-list-title" className="px-5 pt-5 text-heading text-brand">
-              Toutes les notes
-            </h2>
-            <ul className="mt-2 divide-y divide-border">
-              {latestFirst.map((item) => (
+            <div className="flex items-baseline justify-between gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
+              <h2 id="grades-list-title" className="text-heading text-brand">
+                Les notes
+              </h2>
+              <span className="text-caption tabular-nums text-muted">{items.length} au total</span>
+            </div>
+            <ul className="mt-2 divide-y divide-border/70">
+              {shown.map((item) => (
                 <GradeRow
                   key={`${item.source}-${item.id}`}
                   item={item}
                   subjectName={subjectOf(item.subjectId)?.name ?? 'Matière supprimée'}
-                  color={colorOf(item.subjectId)}
-                  onEdit={() => setEditing(data.grades.find((g) => g.id === item.id))}
+                  onEdit={() => onEdit({ grade: data.grades.find((g) => g.id === item.id) })}
                 />
               ))}
             </ul>
+            {latestFirst.length > RECENT_COUNT && (
+              <div className="border-t border-border/70 px-5 py-1 sm:px-6">
+                <Button variant="ghost" onClick={() => setShowAll(!showAll)} aria-expanded={showAll} className="min-h-11 px-0 hover:bg-transparent">
+                  {showAll ? 'Réduire la liste' : `Voir toutes les notes (${latestFirst.length})`}
+                </Button>
+              </div>
+            )}
           </Card>
         </>
       )}
-      {editing && <GradeDialog grade={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} />}
     </>
   );
 }
 
-function GradeRow({ item, subjectName, color, onEdit }: { item: GradeItem; subjectName: string; color: string; onEdit: () => void }) {
+function GradeRow({ item, subjectName, onEdit }: { item: GradeItem; subjectName: string; onEdit: () => void }) {
+  const Icon = subjectIcon(subjectName);
   const text = (
     <>
-      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+      <Icon size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{item.title ?? subjectName}</span>
-        <span className="block truncate text-caption text-muted">
+        <span className="block truncate font-medium">{item.title ?? subjectName}</span>
+        <span className="block truncate text-caption tabular-nums text-muted">
           {item.title ? `${subjectName} · ` : ''}
           {formatShortDate(item.date)}
           {item.coef !== 1 ? ` · coef. ${formatDecimal(item.coef)}` : ''}
@@ -203,7 +202,7 @@ function GradeRow({ item, subjectName, color, onEdit }: { item: GradeItem; subje
         )}
       </span>
       <span className="shrink-0 text-right">
-        <span className="block font-semibold tabular-nums">{formatGrade(item.grade)}</span>
+        <span className="block font-medium tabular-nums">{formatGrade(item.grade)}</span>
         {item.source === 'copy' && (
           <span className="mt-0.5 inline-flex items-center gap-1 text-caption text-muted">
             <FileText size={12} aria-hidden="true" /> copie
@@ -212,7 +211,7 @@ function GradeRow({ item, subjectName, color, onEdit }: { item: GradeItem; subje
       </span>
     </>
   );
-  const rowClass = 'flex min-h-[56px] w-full items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface-sunken/60';
+  const rowClass = 'flex min-h-[56px] w-full items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface-sunken/60 sm:px-6';
   return (
     <li>
       {item.source === 'copy' ? (

@@ -38,7 +38,7 @@ export function BackupSection() {
         </Button>
         <Link
           to="/import"
-          className="fx-press inline-flex items-center gap-1.5 rounded-control border border-border bg-surface-raised px-3.5 py-2 text-sm font-semibold text-text hover:bg-surface-sunken"
+          className="fx-press inline-flex items-center gap-1.5 min-h-11 rounded-control border border-border bg-surface px-4 py-2 text-sm font-medium text-text hover:border-border-strong/50 hover:bg-surface-sunken sm:min-h-10"
         >
           <ClipboardPaste size={16} aria-hidden="true" /> Restaurer ou importer…
         </Link>

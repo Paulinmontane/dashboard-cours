@@ -208,6 +208,9 @@ const FIELD_LABELS: Record<string, string> = {
   status: 'statut',
   lastReviewedAt: 'dernière révision',
   reviewedOn: 'jours de révision',
+  ficheDate: 'date de la fiche',
+  reviewLog: 'journal de révision',
+  feel: 'ressenti',
   type: 'type',
   date: 'date',
   startTime: 'heure de début',
@@ -354,6 +357,9 @@ function withProgressOf<T extends Fiche | Chapter>(incoming: T, existing: T): T 
     status: existing.status,
     ...(existing.lastReviewedAt ? { lastReviewedAt: existing.lastReviewedAt } : {}),
     ...(existing.reviewedOn ? { reviewedOn: existing.reviewedOn } : {}),
+    // V3 journal: how the revisions felt is progress too, and the fiche date stays unless it was never set.
+    ...((existing as Chapter).reviewLog ? { reviewLog: (existing as Chapter).reviewLog } : {}),
+    ...(((existing as Chapter).ficheDate ?? (incoming as Chapter).ficheDate) ? { ficheDate: (existing as Chapter).ficheDate ?? (incoming as Chapter).ficheDate } : {}),
   } as T;
 }
 

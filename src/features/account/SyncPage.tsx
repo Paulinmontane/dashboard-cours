@@ -31,9 +31,9 @@ function VersionPanel({
 }) {
   return (
     <div className="min-w-0 rounded-control border border-border bg-surface-sunken/50 p-3">
-      <p className="text-caption font-bold uppercase tracking-wide text-muted">{title}</p>
+      <p className="text-overline uppercase text-muted">{title}</p>
       {item === null ? (
-        <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-danger">
+        <p className="mt-2 flex items-center gap-2 text-sm font-medium text-danger">
           <Trash2 size={15} aria-hidden="true" /> {deletedText}
         </p>
       ) : (

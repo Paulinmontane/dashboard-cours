@@ -1,4 +1,4 @@
-// Notes of « Cycle et suivi » (P2-M10): typed with a French comma, checked, saved once, averages shown as an
+// Notes of the « Moyennes » page (P2-M10, was a tab of « Cycle et suivi »): typed with a French comma, checked, saved once, averages shown as an
 // estimate, « — » for a subject without a grade, a copy's grade counted without typing it again.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -7,12 +7,13 @@ import { createEmptyData } from '../../store/data';
 import { useAppStore } from '../../store/useAppStore';
 import { makeCopy, makeDeadline, makeSubject } from '../../test/fixtures';
 import { DEFAULT_SETTINGS } from '../../lib/schemas';
-import { TrackingPage } from './TrackingPage';
+import { todayLocal } from '../../lib/dates';
+import { GradesPage } from '../grades/GradesPage';
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/suivi']}>
-      <TrackingPage />
+    <MemoryRouter initialEntries={['/moyennes']}>
+      <GradesPage />
     </MemoryRouter>,
   );
 }
@@ -73,5 +74,32 @@ describe('notes and averages', () => {
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(within(dialog).getByLabelText('Titre (facultatif)')).toHaveValue('QCM');
     expect(within(dialog).getByLabelText('Date')).toHaveValue('2026-11-10');
+  });
+});
+
+describe('« Saisir la note » on a past test', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useAppStore.setState({
+      ...createEmptyData(),
+      subjects: [makeSubject({ id: 'histoire', name: 'Histoire', coef: 3 })],
+      deadlines: [makeDeadline({ id: 'ds-9', title: 'DS n°9', date: todayLocal() })],
+      settings: { ...DEFAULT_SETTINGS },
+      past: [],
+    });
+  });
+
+  it('opens the grade form already filled with the test, and the test leaves the list once its mark is saved', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir la note : DS n°9' }));
+    const dialog = screen.getByRole('alertdialog', { name: /Saisir la note : DS n°9/ });
+    expect(within(dialog).getByLabelText('Matière')).toHaveValue('histoire');
+    expect(within(dialog).getByLabelText('Échéance (facultatif)')).toHaveValue('ds-9');
+    expect(within(dialog).getByLabelText('Titre (facultatif)')).toHaveValue('DS n°9');
+    fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: '13' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(useAppStore.getState().grades).toEqual([expect.objectContaining({ deadlineId: 'ds-9', grade: { value: 13, outOf: 20 } })]);
+    expect(screen.queryByRole('button', { name: 'Saisir la note : DS n°9' })).toBeNull();
   });
 });

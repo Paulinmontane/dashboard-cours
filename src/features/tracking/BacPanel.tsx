@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Pencil, Settings2 } from 'lucide-react';
-import { AnimatedNumber } from '../../ui/AnimatedNumber';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { todayLocal } from '../../lib/dates';
+import { subjectIcon } from '../../lib/subjectIcon';
 import { useAppStore } from '../../store/useAppStore';
 import { sortSubjects } from '../subjects/subjects';
 import { BacLineDialog, BacSettingsDialog } from './BacDialogs';
@@ -53,15 +53,15 @@ export function BacPanel() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="bac-title" className="flex items-center gap-2 text-heading text-brand">
-              Note du bac projetée <Badge tone="primary">estimation</Badge>
+              Note du bac projetée <Badge>estimation</Badge>
             </h2>
-            <p className="mt-2 text-[2.5rem] font-bold leading-none tracking-tight tabular-nums text-text">
+            <p className="mt-3 text-hero tabular-nums text-brand">
               {projection.average === null ? (
                 <span aria-label="Pas encore de projection">—</span>
               ) : (
                 <>
-                  <AnimatedNumber value={projection.average} decimals={2} format={(n) => formatDecimal(n)} />
-                  <span className="text-xl font-semibold text-muted">/20</span>
+                  {formatDecimal(projection.average)}
+                  <span className="text-heading font-medium text-muted">/20</span>
                 </>
               )}
             </p>
@@ -71,8 +71,8 @@ export function BacPanel() {
               </p>
             )}
           </div>
-          <Button variant="secondary" onClick={() => setSettingsOpen(true)} className="min-h-[44px]">
-            <Settings2 size={16} aria-hidden="true" /> Réglages du bac
+          <Button variant="secondary" onClick={() => setSettingsOpen(true)} className="min-h-11">
+            <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" /> Réglages du bac
           </Button>
         </div>
         <ul className="mt-3 flex flex-col gap-1 text-caption text-muted">
@@ -122,20 +122,24 @@ export function BacPanel() {
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/70">
                 {yearRows.map((row) => {
                   const year = subjectYear(items, row.subjectId, periods);
+                  const Icon = subjectIcon(nameOf(row.subjectId));
                   return (
                     <tr key={row.subjectId}>
-                      <th scope="row" className="py-2 pr-2 text-left font-semibold">
-                        {nameOf(row.subjectId)}
+                      <th scope="row" className="py-2.5 pr-2 text-left font-medium">
+                        <span className="flex items-center gap-2">
+                          <Icon size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted" />
+                          {nameOf(row.subjectId)}
+                        </span>
                       </th>
                       {year.periods.map((avg, i) => (
-                        <td key={periods[i]!.label} className="px-1.5 py-2 text-right tabular-nums">
+                        <td key={periods[i]!.label} className="px-1.5 py-2.5 text-right tabular-nums">
                           {formatAverage(avg)}
                         </td>
                       ))}
-                      {periods.length > 1 && <td className="py-2 pl-1.5 text-right font-semibold tabular-nums">{formatAverage(year.annual)}</td>}
+                      {periods.length > 1 && <td className="py-2.5 pl-1.5 text-right font-medium tabular-nums">{formatAverage(year.annual)}</td>}
                     </tr>
                   );
                 })}
@@ -151,24 +155,24 @@ export function BacPanel() {
         const coefs = lines.reduce((s, l) => s + l.coef, 0);
         return (
           <Card key={group} aria-labelledby={`bac-${group}-title`} flush>
-            <div className="flex items-baseline justify-between gap-2 px-5 pt-5">
+            <div className="flex items-baseline justify-between gap-2 px-5 pt-5 sm:px-6 sm:pt-6">
               <h2 id={`bac-${group}-title`} className="text-heading text-brand">
                 {BAC_GROUP_LABELS[group]}
               </h2>
-              <span className="text-caption text-muted">coef. {coefs}</span>
+              <span className="text-caption tabular-nums text-muted">coef. {coefs}</span>
             </div>
-            <ul className="mt-2 divide-y divide-border">
+            <ul className="mt-2 divide-y divide-border/70">
               {lines.map((line) => (
                 <li key={line.id}>
                   <button
                     type="button"
                     onClick={() => setEditing(line)}
-                    className="flex min-h-[56px] w-full items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface-sunken/60"
+                    className="flex min-h-[56px] w-full items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface-sunken/60 sm:px-6"
                     aria-label={`${line.label}, coef. ${line.coef} : ${line.value === null ? 'pas de note' : `${formatDecimal(line.value)} sur 20, ${BAC_SOURCE_LABELS[line.source!]}`}. Modifier`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{line.label}</span>
-                      <span className="block truncate text-caption text-muted">
+                      <span className="block truncate font-medium">{line.label}</span>
+                      <span className="block truncate text-caption tabular-nums text-muted">
                         {[
                           `coef. ${line.coef}`,
                           `+1 point = +${formatDecimal(line.weight, 2)} au bac`,
@@ -177,7 +181,7 @@ export function BacPanel() {
                       </span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block font-semibold tabular-nums">{line.value === null ? '—' : formatDecimal(line.value)}</span>
+                      <span className="block font-medium tabular-nums">{line.value === null ? '—' : formatDecimal(line.value)}</span>
                       {line.source && <span className="block text-caption text-muted">{BAC_SOURCE_LABELS[line.source]}</span>}
                     </span>
                     <Pencil size={14} aria-hidden="true" className="shrink-0 text-muted" />

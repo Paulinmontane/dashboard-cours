@@ -113,8 +113,9 @@ describe('planning screen', () => {
     });
     renderPlanning();
     const compo = screen.getByRole('region', { name: 'Composition du trimestre' });
-    expect(compo).toHaveClass('bg-accent/60');
-    expect(screen.getByRole('region', { name: 'DS A' })).not.toHaveClass('bg-accent/60');
+    // The quiet emphasis of the V3 design: a deeper cream (`bg-accent`), not a color.
+    expect(compo).toHaveClass('bg-accent');
+    expect(screen.getByRole('region', { name: 'DS A' })).not.toHaveClass('bg-accent');
     expect(within(compo).getByRole('checkbox', { name: 'La Chine : révisée aujourd’hui' })).toBeInTheDocument();
     expect(screen.queryByText('Composition du trimestre 3')).not.toBeInTheDocument();
   });

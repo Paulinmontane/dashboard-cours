@@ -5,9 +5,7 @@ import { Badge } from '../../ui/Badge';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
 import { PageHeader } from '../../ui/PageHeader';
-import { FreeDayArt } from '../../ui/illustrations';
-import { useTheme } from '../../ui/useTheme';
-import { subjectDisplay } from '../../lib/color';
+import { subjectIcon } from '../../lib/subjectIcon';
 import { formatLongDate, todayLocal } from '../../lib/dates';
 import { capitalizeFirst } from '../../lib/text';
 import { pickData, useAppStore } from '../../store/useAppStore';
@@ -25,7 +23,6 @@ const countdownTones = { neutral: 'neutral', primary: 'primary', success: 'succe
 export function PlanningPage() {
   const data = useAppStore(useShallow(pickData));
   const setReviewed = useAppStore((s) => s.setReviewed);
-  const theme = useTheme();
   const today = todayLocal();
   const subjectById = new Map(data.subjects.map((s) => [s.id, s]));
   const exams = planningPrograms(data, today);
@@ -40,28 +37,27 @@ export function PlanningPage() {
       {exams.length === 0 ? (
         <EmptyState
           icon={ListChecks}
-          art={<FreeDayArt className="h-28 w-auto" />}
           title="Pas de DS à venir"
           text="Ajoute un DS, une composition ou un bac blanc, puis choisis son programme : les fiches à réviser s’affichent ici."
           action={
-            <Link to="/echeances" className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
+            <Link to="/echeances" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline">
               <CalendarClock size={16} aria-hidden="true" /> Ajouter une échéance
             </Link>
           }
         />
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           {exams.map(({ deadline, unit, units, needsProgram }) => {
             const subject = subjectById.get(deadline.subjectId);
             const remaining = countdown(deadline.date, today);
-            const color = subjectDisplay(subject?.color, theme).color;
+            const SubjectIcon = subjectIcon(subject?.name);
             const done = units.filter((u) => u.reviewedToday).length;
             return (
               <Card key={deadline.id} flush tone={deadline.type === 'composition' ? 'accent' : 'default'} aria-labelledby={`exam-${deadline.id}`}>
                 <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-3.5 sm:px-5">
                   <div className="min-w-0 flex-1">
                     <h2 id={`exam-${deadline.id}`} className="flex items-center gap-2 text-heading text-brand">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+                      <SubjectIcon size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
                       <span className="break-words">{deadline.title}</span>
                     </h2>
                     <p className="mt-1 text-caption text-muted">
@@ -76,9 +72,9 @@ export function PlanningPage() {
 
                 {needsProgram ? (
                   <div className="flex flex-col items-start gap-2 px-4 py-4 text-sm text-muted sm:px-5">
-                    <p className="font-semibold text-text">Programme à préciser</p>
+                    <p className="font-medium text-text">Programme à préciser</p>
                     <p>Choisis les chapitres ou les fiches de ce DS pour voir quoi réviser.</p>
-                    <Link to="/echeances" className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
+                    <Link to="/echeances" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline">
                       <Pencil size={14} aria-hidden="true" /> Préciser le programme
                     </Link>
                   </div>

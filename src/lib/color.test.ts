@@ -17,37 +17,23 @@ describe('color helpers', () => {
 });
 
 describe('subjectDisplay', () => {
-  it('keeps the default pastel colors unchanged in both themes', () => {
-    for (const color of SUBJECT_COLORS) {
-      expect(subjectDisplay(color, 'light').color).toBe(color);
-      expect(subjectDisplay(color, 'dark').color).toBe(color);
-    }
-  });
-
-  it('lightens a dark subject color in the dark theme so it stays visible', () => {
-    const display = subjectDisplay('#1e3a8a', 'dark');
-    expect(display.color).not.toBe('#1e3a8a');
-    expect(contrastRatio(display.color, darkColors.surface)).toBeGreaterThanOrEqual(3);
-    expect(subjectDisplay('#1e3a8a', 'light').color).toBe('#1e3a8a');
-  });
-
-  it('darkens an almost white color in the light theme', () => {
-    const display = subjectDisplay('#fdfdfd', 'light');
-    expect(contrastRatio(display.color, lightColors.surface)).toBeGreaterThanOrEqual(1.35);
-  });
-
-  it('picks a readable text color on the display color', () => {
+  it('draws every subject in the same neutral ink, whatever its stored color (no color per subject)', () => {
     for (const theme of ['light', 'dark'] as const) {
-      for (const color of [...SUBJECT_COLORS, '#1e3a8a', '#0f766e', '#000000', '#ffffff']) {
-        const display = subjectDisplay(color, theme);
-        expect(contrastRatio(display.text, display.color)).toBeGreaterThanOrEqual(4.5);
+      const expected = theme === 'light' ? lightColors['subject-fallback'] : darkColors['subject-fallback'];
+      for (const color of [...SUBJECT_COLORS, '#1e3a8a', '#0f766e', undefined, 'red']) {
+        expect(subjectDisplay(color, theme).color).toBe(expected);
       }
     }
   });
 
-  it('falls back to a token for a missing or invalid color', () => {
-    expect(subjectDisplay(undefined, 'light').color).toBe(lightColors['subject-fallback']);
-    expect(subjectDisplay('red', 'dark').color).toBe(darkColors['subject-fallback']);
+  it('keeps the neutral ink visible on cards and its text readable', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const palette = theme === 'light' ? lightColors : darkColors;
+      const display = subjectDisplay('#2563eb', theme);
+      expect(contrastRatio(display.color, palette.surface)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(display.text, display.color)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.text, display.soft)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('never changes the stored value (pure function)', () => {

@@ -21,6 +21,7 @@ import type {
   TeacherProfile,
 } from '../lib/schemas';
 import { withReview } from '../features/revisions/revisions';
+import { withoutReviewOn } from '../features/memory/journal';
 import type { AppData } from './data';
 
 type WithId = { id: string };
@@ -338,7 +339,8 @@ export function setReviewed(data: AppData, target: { kind: 'fiche' | 'chapter'; 
   }
   const current = data.chapters.find((c) => c.id === target.id);
   if (!current) return data;
-  const next = withReview(current, today, reviewed);
+  // Unchecking also forgets how that day felt (V3 journal): the memory never counts a revision that is gone.
+  const next = reviewed ? withReview(current, today, true) : withoutReviewOn(current, today);
   return next === current ? data : { ...data, chapters: upsertById(data.chapters, next) };
 }
 

@@ -34,7 +34,7 @@ describe('« Cycle et suivi » module', () => {
 
   it('has no address when off: « /suivi » goes back to the home screen', () => {
     renderAt('/suivi');
-    expect(screen.getByRole('heading', { level: 1, name: 'Aujourd’hui' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Paulin/ })).toBeInTheDocument();
   });
 
   it('appears in the menu and at its address once turned on in the settings, and hides again when turned off', async () => {
@@ -46,9 +46,15 @@ describe('« Cycle et suivi » module', () => {
     const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
     fireEvent.click(within(nav).getByRole('link', { name: 'Cycle et suivi' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cycle et suivi' })).toBeInTheDocument();
+    // Grades and bac moved to « Moyennes »: the page points to it, and no longer has a tab for them.
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Moyennes' })).toHaveAttribute('href', '/moyennes');
+    expect(screen.getByText(/Tes notes et le bac sont dans/)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Notes' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Bac' })).toBeNull();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Sommeil', 'Écran', 'Croisements']);
 
     useAppStore.getState().updateSettings({ cycleTracking: false });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Aujourd’hui' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /Paulin/ })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Navigation principale' })).queryByText(/Cycle et suivi/)).toBeNull();
     // Turned off, the data is kept.
     expect(useAppStore.getState().grades).toHaveLength(1);

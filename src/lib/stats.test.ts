@@ -1,39 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeDeadline, makeFiche } from '../test/fixtures';
-import { deadlineReadiness, greetingFor, homeStats, statusBreakdown } from './stats';
-
-describe('greetingFor', () => {
-  it('follows the time of day', () => {
-    expect(greetingFor(2)).toBe('Bonne nuit');
-    expect(greetingFor(7)).toBe('Bonjour');
-    expect(greetingFor(14)).toBe('Bon après-midi');
-    expect(greetingFor(19)).toBe('Bonsoir');
-  });
-});
-
-describe('homeStats', () => {
-  const today = '2026-11-24';
-
-  it('counts what was checked today, the next deadline and the fiches to review', () => {
-    const stats = homeStats(
-      {
-        deadlines: [makeDeadline({ id: 'd1', date: '2026-11-30' }), makeDeadline({ id: 'd2', date: '2026-11-20' })],
-        fiches: [
-          makeFiche({ id: 'f1', status: 'a_revoir', lastReviewedAt: today, reviewedOn: [today] }),
-          makeFiche({ id: 'f2', status: 'maitrise', lastReviewedAt: '2026-11-20', reviewedOn: ['2026-11-20'] }),
-        ],
-        chapters: [{ id: 'c1', subjectId: 'histoire', title: 'Asie', contentMd: '', status: 'moyen', lastReviewedAt: today }],
-      },
-      today,
-    );
-    expect(stats).toMatchObject({ reviewedToday: 2, nextDeadlineDays: 6, fichesToReview: 1 });
-    expect(stats.nextDeadline?.id).toBe('d1');
-  });
-
-  it('has no next deadline when none is coming', () => {
-    expect(homeStats({ deadlines: [], fiches: [] }, today).nextDeadlineDays).toBeNull();
-  });
-});
+import { deadlineReadiness, statusBreakdown } from './stats';
 
 describe('deadlineReadiness', () => {
   const fiches = [

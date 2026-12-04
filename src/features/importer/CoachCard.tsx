@@ -26,7 +26,7 @@ export function CoachCard({ className = '' }: { className?: string }) {
   return (
     <Card className={className} aria-labelledby="coach-title">
       <h2 id="coach-title" className="flex items-center gap-2 text-heading text-brand">
-        <MessageCircleQuestion size={18} className="text-primary" aria-hidden="true" /> Demander conseil à Claude
+        <MessageCircleQuestion size={18} strokeWidth={1.75} className="text-muted" aria-hidden="true" /> Demander conseil à Claude
       </h2>
       <p className="mt-1 text-sm text-muted">
         Copie ton bilan (fiches et chapitres cochés, programme des prochains DS, chapitres à revoir, bilans du soir) avec
@@ -48,7 +48,7 @@ export function CoachCard({ className = '' }: { className?: string }) {
               href="https://claude.ai"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-2"
+              className="inline-flex items-center gap-1 font-medium text-text underline decoration-border-strong/50 underline-offset-4 hover:decoration-text"
             >
               Ouvrir Claude <ExternalLink size={13} aria-hidden="true" />
             </a>

@@ -9,7 +9,6 @@ import { Card } from '../../ui/Card';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { FullScreenReader } from '../../ui/FullScreenReader';
-import { NotFoundArt } from '../../ui/illustrations';
 import { Markdown } from '../../ui/Markdown';
 import { PageHeader } from '../../ui/PageHeader';
 import { useOpenReader, useRestoreReturn } from '../../ui/readerReturn';
@@ -44,7 +43,7 @@ function NotFound({ back }: { back: string }) {
           </Link>
         }
       />
-      <EmptyState icon={FileStack} art={<NotFoundArt className="h-28 w-auto" />} title="Cette copie n’existe pas ou a été supprimée." />
+      <EmptyState icon={FileStack} title="Cette copie n’existe pas ou a été supprimée." />
     </>
   );
 }
@@ -351,7 +350,7 @@ export function CopyViewerPage() {
   if (!copy) {
     return (
       <FullScreenReader title="Copie introuvable" fallback="/matieres">
-        <EmptyState icon={FileStack} art={<NotFoundArt className="h-28 w-auto" />} title="Cette copie n’existe pas ou a été supprimée." />
+        <EmptyState icon={FileStack} title="Cette copie n’existe pas ou a été supprimée." />
       </FullScreenReader>
     );
   }
@@ -379,7 +378,7 @@ export function CopyViewerPage() {
               </p>
               {file.type === 'application/pdf' ? (
                 <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface p-4">
-                  <FileText size={28} className="text-primary" aria-hidden="true" />
+                  <FileText size={28} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">
                     {file.name} · {formatBytes(file.size)}
                   </span>
@@ -404,7 +403,7 @@ export function CopyViewerPage() {
       </ol>
       {copy.analysisMd.trim() && (
         <section aria-labelledby="viewer-analysis-title" className="mt-10">
-          <h2 id="viewer-analysis-title" className="mb-3 text-xl font-bold tracking-tight text-brand">
+          <h2 id="viewer-analysis-title" className="mb-3 text-xl font-semibold tracking-tight text-brand">
             {copy.kind === 'reference' ? 'Ce qu’elle réussit' : 'Analyse'}
           </h2>
           <div className="rounded-card border border-border bg-surface p-4 sm:p-6">

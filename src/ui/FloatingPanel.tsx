@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { clampToViewport } from '../lib/position';
+import { calmTransition } from './motion';
 import { useDismiss } from './useDismiss';
 
 export type Point = { x: number; y: number };
@@ -33,9 +34,9 @@ export function FloatingPanel({ anchor, title, onClose, children, width = 380 }:
       aria-label={title}
       className="fixed z-40 max-h-[85vh] overflow-y-auto rounded-card border border-border bg-surface-raised p-4 shadow-pop"
       style={{ left: position.left, top: position.top, width: `min(${width}px, calc(100vw - 16px))` }}
-      initial={{ opacity: 0, y: 6, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 520, damping: 36 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={calmTransition}
     >
       <div className="mb-3 flex items-start justify-between gap-2">
         <h2 className="text-heading text-brand">{title}</h2>

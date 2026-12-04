@@ -41,32 +41,22 @@ export function withAlpha(hex: string, alpha: number): string {
     .padStart(2, '0')}`;
 }
 
-/** Minimum contrast of a subject color against the page surface, per theme (graphical object). */
-const MIN_SUBJECT_CONTRAST: Record<ThemeName, number> = { light: 1.35, dark: 3 };
-
 export type SubjectDisplay = {
   /** Color to draw dots, bars and borders with. */
   color: string;
-  /** Readable text on `color` (dark or light). */
+  /** Readable text on `color`. */
   text: string;
-  /** Light tint of `color` for backgrounds behind normal text. */
+  /** Light tint behind normal text (course blocks of the week grid). */
   soft: string;
 };
 
 /**
- * Display color of a subject in a theme. The subject colors are Romain's data and are never changed:
- * only what is drawn is adjusted. In the dark theme, a color too dark to see on the black surfaces is
- * lightened; in the light theme, a color almost white is darkened.
+ * Display color of a subject in a theme (V3 design). Paulin asked for no color per subject: a subject is told
+ * apart by its name and, where useful, a thin icon. Every subject is therefore drawn in the same neutral ink,
+ * whatever color is stored. The stored colors stay in the data untouched (`hex` is ignored, never changed),
+ * so an older export still round-trips.
  */
-export function subjectDisplay(hex: string | undefined, theme: ThemeName): SubjectDisplay {
+export function subjectDisplay(_hex: string | undefined, theme: ThemeName): SubjectDisplay {
   const palette = palettes[theme];
-  const base = hex && /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toLowerCase() : palette['subject-fallback'];
-  const surface = palette.surface;
-  const target = theme === 'dark' ? '#ffffff' : '#000000';
-  let color = base;
-  for (let step = 1; step <= 20 && contrastRatio(color, surface) < MIN_SUBJECT_CONTRAST[theme]; step++) {
-    color = mix(base, target, step * 0.05);
-  }
-  const text = contrastRatio(color, '#0f1f1a') >= contrastRatio(color, '#ffffff') ? '#0f1f1a' : '#ffffff';
-  return { color, text, soft: withAlpha(color, theme === 'dark' ? 0.2 : 0.28) };
+  return { color: palette['subject-fallback'], text: palette.surface, soft: palette['surface-sunken'] };
 }

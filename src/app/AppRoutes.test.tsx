@@ -22,7 +22,7 @@ describe('AppRoutes', () => {
 
   it('renders the today page at /', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: "Aujourd’hui" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Paulin/ })).toBeInTheDocument();
   });
 
   it('renders the settings page', () => {
@@ -33,7 +33,7 @@ describe('AppRoutes', () => {
 
   it('redirects unknown routes to the home page', () => {
     renderAt('/inconnu');
-    expect(screen.getByRole('heading', { level: 1, name: "Aujourd’hui" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Paulin/ })).toBeInTheDocument();
   });
 
   it('shows the main navigation', () => {

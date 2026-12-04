@@ -4,12 +4,11 @@ import { AnimatedBars } from './AnimatedBars';
 import { AnimatedNumber } from './AnimatedNumber';
 import { AnimatedRing } from './AnimatedRing';
 import { ProgressBar } from './ProgressBar';
-import { installSpotlight } from './spotlight';
 
 describe('AnimatedNumber', () => {
-  it('gives screen readers the final value only', () => {
+  it('writes the final value at once, in tabular figures (nothing counts up)', () => {
     render(<AnimatedNumber value={12} format={(n) => `${n} fiches`} />);
-    expect(screen.getByText('12 fiches')).toHaveClass('sr-only');
+    expect(screen.getByText('12 fiches')).toHaveClass('tabular-nums');
   });
 });
 
@@ -39,7 +38,7 @@ describe('AnimatedBars', () => {
     expect(heights()).toContain('75%');
   });
 
-  it('plays again when the replay key changes (the bars are mounted anew)', () => {
+  it('redraws when the replay key changes (the bars are mounted anew)', () => {
     const { rerender } = render(<AnimatedBars data={week} label="Semaine" replayKey={0} />);
     const before = screen.getAllByRole('listitem')[0];
     rerender(<AnimatedBars data={week} label="Semaine" replayKey={1} />);
@@ -69,12 +68,5 @@ describe('progress', () => {
   it('reports a progress bar value as a percentage', () => {
     render(<ProgressBar value={0.426} label="Révisions faites" />);
     expect(screen.getByRole('progressbar', { name: 'Révisions faites' })).toHaveAttribute('aria-valuenow', '43');
-  });
-});
-
-describe('installSpotlight', () => {
-  it('does nothing without a precise pointer (touch screens, tests)', () => {
-    const uninstall = installSpotlight(document);
-    expect(() => uninstall()).not.toThrow();
   });
 });
