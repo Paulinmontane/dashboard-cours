@@ -39,7 +39,14 @@ export function UpdateNotice() {
     const container = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
     // No controller yet means a first install: the new worker taking control is not an update.
     if (!container?.controller) return;
-    const onChange = () => setUpdated(true);
+    // The new version took over: it is shown at once (reload), unless a field is being filled in, in which
+    // case the banner waits for the reload so that nothing typed is lost.
+    const onChange = () => {
+      const active = document.activeElement;
+      const typing = active instanceof HTMLElement && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName));
+      if (typing) setUpdated(true);
+      else window.location.reload();
+    };
     container.addEventListener('controllerchange', onChange);
     return () => container.removeEventListener('controllerchange', onChange);
   }, []);
