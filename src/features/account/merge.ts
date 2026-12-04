@@ -58,7 +58,7 @@ const SET_FIELDS: Partial<Record<MergeScope, readonly string[]>> = {
   fiches: ['tags', 'reviewedOn'],
   // V3: the revisions of a chapter noted on two devices are all kept (one per day, read by `reviewFeelOn`).
   chapters: ['reviewedOn', 'reviewLog'],
-  deadlines: ['ficheIds', 'chapterIds'],
+  deadlines: ['ficheIds', 'chapterIds', 'topics', 'topicsDone'],
   // P2-M23: two devices adding a photo each to the same copy keep both; a file removed on one side goes.
   copies: ['files', 'chapterIds'],
 };

@@ -118,6 +118,11 @@ export const DEADLINE_TYPES = ['DS', 'composition', 'bac_blanc', 'evaluation', '
 export const deadlineTypeSchema = z.enum(DEADLINE_TYPES);
 export const weightSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
+/** One theme of a DS (« Suites géométriques », « Le régime de Vichy »). */
+export const TOPIC_MAX_LENGTH = 120;
+export const DEADLINE_NOTES_MAX_LENGTH = 4000;
+const topicSchema = z.string().trim().min(1, 'Champ obligatoire').max(TOPIC_MAX_LENGTH, 'Thème trop long');
+
 export const deadlineSchema = z.strictObject({
   id: idSchema,
   subjectId: idSchema,
@@ -130,6 +135,14 @@ export const deadlineSchema = z.strictObject({
   ficheIds: z.array(idSchema),
   /** Chapters on the program (V2.1): when not empty, the revision is planned chapter by chapter. */
   chapterIds: z.array(idSchema).optional(),
+  /**
+   * Themes to revise for this DS, typed freely by the student (in the order given), independent of the fiches.
+   * Absent = none yet. `topicsDone` lists the themes already revised: both are merged as sets by the sync.
+   */
+  topics: z.array(topicSchema).optional(),
+  topicsDone: z.array(topicSchema).optional(),
+  /** Instructions of the teacher for this DS (format, length, what to know), in plain text. */
+  notes: z.string().max(DEADLINE_NOTES_MAX_LENGTH, 'Texte trop long').optional(),
 });
 
 export const weekdaySchema = z.union([

@@ -53,6 +53,8 @@ const FIELD_LABELS: Record<string, string> = {
   weight: 'Importance',
   ficheIds: 'Fiches au programme',
   chapterIds: 'Chapitres au programme',
+  topics: 'Thèmes à réviser',
+  topicsDone: 'Thèmes révisés',
   weekday: 'Jour',
   kind: 'Genre',
   weeks: 'Semaines',

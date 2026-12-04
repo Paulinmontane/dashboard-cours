@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Pencil, Trash2 } from 'lucide-react';
+import { ListChecks, Pencil, Trash2 } from 'lucide-react';
 import { AnimatedNumber } from '../../ui/AnimatedNumber';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
@@ -9,6 +9,7 @@ import { formatLongDate } from '../../lib/dates';
 import type { Chapter, Deadline, Fiche, Subject } from '../../lib/schemas';
 import { deadlineReadiness } from '../../lib/stats';
 import { countdown, DEADLINE_TYPE_LABELS, describeScope, formatTimeAndDuration, WEIGHT_LABELS } from './deadlines';
+import { topicSummary } from './topics';
 
 // The countdown is written in ink; a state color only when the date is close (soon, very soon).
 const countdownStyles = {
@@ -106,6 +107,13 @@ export function DeadlineCard({ deadline, subject, fiches, chapters = [], today, 
             </span>
           </div>
         )}
+        <Link
+          to={`/echeances/${deadline.id}`}
+          className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-text underline decoration-border-strong underline-offset-4"
+        >
+          <ListChecks size={15} aria-hidden="true" />
+          {topicSummary(deadline) ?? (past ? 'Thèmes' : 'Noter les thèmes à réviser')}
+        </Link>
       </div>
       <div className="flex shrink-0 flex-col items-end justify-start gap-1">
         <Button variant="ghost" className="px-2 py-2" onClick={onEdit} aria-label={`Modifier ${deadline.title}`}>

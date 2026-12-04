@@ -4,7 +4,7 @@ import { COLLECTION_KEYS, createEmptyData, type AppData, type PlanMeta } from '.
  * Bump when the persisted shape changes, and add a step in {@link migrate} with a test.
  * Never remove an old step: data saved by any earlier version must still load (conception §5.5).
  */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 /** NEVER CHANGE: the user's data lives under this key at the production address. */
 export const STORAGE_KEY = 'dashboard-cours:v1';
@@ -101,7 +101,13 @@ export function migrate(persisted: unknown, fromVersion: number): PersistedState
   if (fromVersion < 17) {
     // Nothing to do.
   }
-  // Future steps go here, e.g. `if (fromVersion < 18) { ... }`.
+  // 17 → 18: optional `Deadline.topics` and `Deadline.topicsDone` (themes of a DS and those already revised) and
+  // `Deadline.notes` (instructions of the teacher).
+  // Absent = no theme yet: nothing to transform.
+  if (fromVersion < 18) {
+    // Nothing to do.
+  }
+  // Future steps go here, e.g. `if (fromVersion < 19) { ... }`.
   void fromVersion;
 
   for (const key of COLLECTION_KEYS) {
