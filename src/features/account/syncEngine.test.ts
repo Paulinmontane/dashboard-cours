@@ -355,11 +355,16 @@ describe('automatic synchronisation on the real server rules', () => {
     expect(fiche(phone, 'f1')!.contentMd).toBe('Asie v1');
   });
 
-  it('never sends from an empty browser', async () => {
+  it('never sends from an empty browser: it takes the account’s data instead', async () => {
     phone.set(createEmptyData());
     await phone.engine.syncNow('change');
-    expect(phone.engine.getView()).toMatchObject({ phase: 'error', message: expect.stringMatching(/vide/) });
+    expect(phone.engine.getView()).toMatchObject({ phase: 'idle', message: null });
     expect((await serverData()).fiches).toHaveLength(3);
+    expect(phone.data().fiches).toHaveLength(3);
+    // The next changes of this browser are sent as usual.
+    phone.edit('f1', { contentMd: 'Asie après' });
+    await phone.engine.syncNow('change');
+    expect((await serverData()).fiches.find((f) => f.id === 'f1')!.contentMd).toBe('Asie après');
   });
 
   it('asks before deleting many items of the account', async () => {

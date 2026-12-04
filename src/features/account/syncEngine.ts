@@ -310,7 +310,20 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     const local = deps.getLocal();
     const localPrint = dataFingerprint(local);
     if (!hasUserData(local) && hasUserData(remoteData)) {
-      setView({ phase: 'error', message: MESSAGES.emptyHere });
+      // An empty browser (new device, storage cleared by the browser) takes the account's data as it is:
+      // nothing is sent, so the account can never be emptied from here.
+      if (!(await copyBeforeChange(`Avant une synchronisation avec le compte ${user.email}`))) {
+        setView({ phase: 'error', message: MESSAGES.backup });
+        return false;
+      }
+      if (dataFingerprint(deps.getLocal()) !== localPrint) return true;
+      deps.applyLocal(remoteData);
+      await saveBase(user.id, remote.revision, remoteData);
+      const syncedAt = deps.now();
+      writeSyncLink(deps.storage, { userId: user.id, email: user.email, syncedAt, revision: remote.revision, fingerprint: dataFingerprint(deps.getLocal()) });
+      failures = 0;
+      confirmedDeletion = null;
+      setView({ phase: 'idle', conflicts: [], message: null, pendingDeletions: 0, lastSyncedAt: syncedAt });
       return false;
     }
     const result = mergeData(base, local, remoteData);
