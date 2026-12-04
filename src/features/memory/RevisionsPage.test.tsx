@@ -22,49 +22,38 @@ describe('« Révisions »: the space where fiches and revisions are noted by ha
   const today = todayLocal();
   beforeEach(() => resetStore({ subjects: [maths, philo], chapters: [makeChapter({ id: 'suites', subjectId: 'maths', number: 10, title: 'Suites' })] }));
 
-  it('notes a revision of an existing chapter with its feeling, and says what the memory becomes', () => {
+  it('notes a revision in three taps: subject, fiche, feeling', () => {
     renderPage();
     const form = screen.getByRole('region', { name: 'Noter' });
     expect(within(form).getByRole('button', { name: /Mathématiques/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(form).getByLabelText('Chapitre')).toHaveValue('suites');
+    fireEvent.click(within(form).getByRole('button', { name: 'Ch10 – Suites' }));
     fireEvent.click(within(form).getByRole('button', { name: 'Moyen' }));
-    fireEvent.click(within(form).getByRole('button', { name: 'Exercices' }));
-    fireEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
 
     expect(useAppStore.getState().chapters[0]).toMatchObject({
       reviewedOn: [today],
       lastReviewedAt: today,
-      reviewLog: [{ date: today, feel: 'moyen', kind: 'exercices' }],
+      reviewLog: [{ date: today, feel: 'moyen' }],
     });
     expect(within(form).getByRole('status')).toHaveTextContent('Ch10 – Suites : révision moyen aujourd’hui. Mémoire estimée : 100 %');
-  });
-
-  it('asks how the revision felt before saving it', () => {
-    renderPage();
-    const form = screen.getByRole('region', { name: 'Noter' });
-    fireEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
-    expect(within(form).getByRole('alert')).toHaveTextContent('facile, moyen ou dur');
-    expect(useAppStore.getState().chapters[0].reviewedOn).toBeUndefined();
   });
 
   it('notes a past revision (« j’ai révisé le chapitre 10 le 25 novembre »)', () => {
     renderPage();
     const form = screen.getByRole('region', { name: 'Noter' });
     fireEvent.change(within(form).getByLabelText('Jour'), { target: { value: addDays(today, -8) } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Ch10 – Suites' }));
     fireEvent.click(within(form).getByRole('button', { name: 'Dur' }));
-    fireEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
     expect(useAppStore.getState().chapters[0].reviewLog).toEqual([{ date: addDays(today, -8), feel: 'dur' }]);
   });
 
-  it('creates the chapter of a fiche made today, from its number and title', () => {
+  it('adds a fiche made today from its title only', () => {
     renderPage();
     const form = screen.getByRole('region', { name: 'Noter' });
-    fireEvent.click(within(form).getByRole('button', { name: 'Fiche faite' }));
     fireEvent.click(within(form).getByRole('button', { name: /Philosophie/ }));
-    expect(within(form).getByLabelText('Chapitre')).toHaveValue('__nouveau__');
+    // No fiche yet in this subject: the new fiche is ready to be typed.
     fireEvent.change(within(form).getByLabelText('N°'), { target: { value: '3' } });
-    fireEvent.change(within(form).getByLabelText('Titre du chapitre'), { target: { value: 'La conscience' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
+    fireEvent.change(within(form).getByLabelText('Titre de la fiche'), { target: { value: 'La conscience' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Ajouter la fiche' }));
 
     const created = useAppStore.getState().chapters.find((c) => c.subjectId === 'philo');
     expect(created).toMatchObject({ number: 3, title: 'La conscience', ficheDate: today, status: 'a_revoir' });
@@ -72,15 +61,31 @@ describe('« Révisions »: the space where fiches and revisions are noted by ha
     expect(within(form).getByRole('status')).toHaveTextContent('Ch3 – La conscience : fiche faite aujourd’hui.');
   });
 
+  it('asks for a title before adding a fiche', () => {
+    renderPage();
+    const form = screen.getByRole('region', { name: 'Noter' });
+    fireEvent.click(within(form).getByRole('button', { name: '+ Nouvelle fiche' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Ajouter la fiche' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('titre');
+    expect(useAppStore.getState().chapters).toHaveLength(1);
+  });
+
   it('never duplicates a chapter typed again with its number', () => {
     renderPage();
     const form = screen.getByRole('region', { name: 'Noter' });
-    fireEvent.change(within(form).getByLabelText('Chapitre'), { target: { value: '__nouveau__' } });
+    fireEvent.click(within(form).getByRole('button', { name: '+ Nouvelle fiche' }));
     fireEvent.change(within(form).getByLabelText('N°'), { target: { value: '10' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Facile' }));
-    fireEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Ajouter la fiche' }));
     expect(useAppStore.getState().chapters).toHaveLength(1);
-    expect(useAppStore.getState().chapters[0].reviewLog).toEqual([{ date: today, feel: 'facile' }]);
+    expect(useAppStore.getState().chapters[0].ficheDate).toBe(today);
+  });
+
+  it('leaves out the subjects without revisions (EPS), which stay in the timetable', () => {
+    resetStore({ subjects: [maths, makeSubject({ id: 'eps', name: 'EPS', revisions: false })], chapters: [] });
+    renderPage();
+    const form = screen.getByRole('region', { name: 'Noter' });
+    expect(within(form).queryByRole('button', { name: /EPS/ })).toBeNull();
+    expect(within(form).getByRole('button', { name: /Mathématiques/ })).toBeInTheDocument();
   });
 
   it('notes a revision from a chapter row in two taps, and removes it from its journal', () => {

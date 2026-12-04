@@ -44,6 +44,8 @@ export const subjectSchema = z.strictObject({
   teacherId: idSchema.optional(),
   /** Scientific or literary (P2-M19); absent = not chosen yet. */
   kind: subjectKindSchema.optional(),
+  /** `false` = left out of the revisions (EPS, culture religieuse…), still in the timetable. Absent = revised (V3). */
+  revisions: z.boolean().optional(),
 });
 
 export const teacherProfileSchema = z.strictObject({

@@ -7,22 +7,21 @@ import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
 import { Field } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
-import { Segmented } from '../../ui/Segmented';
 import { inputClass } from '../../ui/styles';
 import { addDays, daysBetween, formatShortDate, todayLocal } from '../../lib/dates';
 import { newId } from '../../lib/ids';
-import { REVIEW_FEELS, REVIEW_KINDS, type Chapter, type Deadline, type ReviewFeel, type ReviewKind, type Subject } from '../../lib/schemas';
+import { REVIEW_FEELS, type Chapter, type Deadline, type ReviewFeel, type Subject } from '../../lib/schemas';
 import { subjectIcon } from '../../lib/subjectIcon';
 import { useAppStore } from '../../store/useAppStore';
 import { chapterLabel, createChapter, nextChapterNumber, sortChapters } from '../chapters/chapters';
 import { countLabel } from '../revisions/revisions';
-import { FEEL_LABELS, KIND_LABELS, withFicheDate, withLoggedReview } from './journal';
+import { revisedSubjects } from '../subjects/subjects';
+import { FEEL_LABELS, withFicheDate, withLoggedReview } from './journal';
 import { CHAPTER_STATUS_LABELS, chapterMemory, dayWord, percent, subjectMemory, type ChapterMemory } from './memory';
 import { MEMORY_PARAMS } from './memoryParams';
 import { ReviewQuick } from './ReviewQuick';
 import { ChapterJournal, MemoryLine } from './ChapterMemoryParts';
 
-type Mode = 'revision' | 'fiche';
 const NEW_CHAPTER = '__nouveau__';
 /** « À apprendre » lists the chapters of the DS of the next three weeks never studied. */
 const TO_LEARN_DAYS = 21;
@@ -65,56 +64,56 @@ function ChapterRow({ chapter, memory, today, context }: { chapter: Chapter; mem
   );
 }
 
+/**
+ * « Noter » (simplified at Paulin's request): tap a subject, tap a fiche, tap how it went: the revision is saved.
+ * « + Nouvelle fiche » adds a fiche with its title only. The day is today unless another one is chosen.
+ */
 function EntryCard({ subjects, chapters, deadlines, today }: { subjects: Subject[]; chapters: Chapter[]; deadlines: Deadline[]; today: string }) {
   const upsertChapter = useAppStore((s) => s.upsertChapter);
-  const [mode, setMode] = useState<Mode>('revision');
   const [subjectId, setSubjectId] = useState<string | undefined>(() => subjects.find((s) => chapters.some((c) => c.subjectId === s.id))?.id ?? subjects[0]?.id);
   const ofSubject = sortChapters(chapters.filter((c) => c.subjectId === subjectId));
   const [choice, setChoice] = useState<string>('');
-  const chapterChoice = choice && (choice === NEW_CHAPTER || ofSubject.some((c) => c.id === choice)) ? choice : (ofSubject[0]?.id ?? NEW_CHAPTER);
+  const chapterChoice = choice === NEW_CHAPTER || ofSubject.some((c) => c.id === choice) ? choice : ofSubject.length === 0 ? NEW_CHAPTER : '';
   const [number, setNumber] = useState('');
   const [title, setTitle] = useState('');
-  const [feel, setFeel] = useState<ReviewFeel>();
-  const [kind, setKind] = useState<ReviewKind>();
   const [date, setDate] = useState(today);
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<string>();
 
-  function submit(event: FormEvent) {
+  function saved(next: Chapter, what: string) {
+    upsertChapter(next);
+    const memory = chapterMemory(next, deadlines, today);
+    const after =
+      memory.today !== null && memory.nextReview ? ` Mémoire estimée : ${percent(memory.today)} %, à revoir ${dayWord(memory.nextReview, today)}.` : '';
+    setDone(`${chapterLabel(next)} : ${what}.${after}`);
+    setError(undefined);
+  }
+
+  function review(feel: ReviewFeel) {
+    const chapter = ofSubject.find((c) => c.id === chapterChoice);
+    if (!chapter) return;
+    if (!date || date > today) return setError('Choisis un jour passé ou aujourd’hui.');
+    saved(withLoggedReview(chapter, { date, feel }), `révision ${FEEL_LABELS[feel].toLowerCase()} ${dayWord(date, today)}`);
+    setChoice('');
+  }
+
+  function addFiche(event: FormEvent) {
     event.preventDefault();
     setDone(undefined);
     if (!subjectId) return setError('Choisis une matière.');
     if (!date || date > today) return setError('Choisis un jour passé ou aujourd’hui.');
-    let chapter: Chapter | undefined;
-    if (chapterChoice === NEW_CHAPTER) {
-      const n = number.trim() === '' ? undefined : Number(number);
-      if (n !== undefined && (!Number.isInteger(n) || n < 0 || n > 99)) return setError('Le numéro du chapitre va de 0 à 99.');
-      // Chapter 10 already exists in this subject: it is the same one, never a duplicate.
-      chapter = n !== undefined ? ofSubject.find((c) => c.number === n) : undefined;
-      if (!chapter) {
-        if (!title.trim()) return setError('Donne un titre au chapitre.');
-        chapter = createChapter({ id: newId(title.trim()), subjectId, title: title.trim(), number: n });
-      }
-    } else {
-      chapter = ofSubject.find((c) => c.id === chapterChoice);
+    const n = number.trim() === '' ? undefined : Number(number);
+    if (n !== undefined && (!Number.isInteger(n) || n < 0 || n > 99)) return setError('Le numéro du chapitre va de 0 à 99.');
+    // Chapter 10 already exists in this subject: it is the same one, never a duplicate.
+    let chapter = n !== undefined ? ofSubject.find((c) => c.number === n) : undefined;
+    if (!chapter) {
+      if (!title.trim()) return setError('Donne un titre à la fiche.');
+      chapter = createChapter({ id: newId(title.trim()), subjectId, title: title.trim(), number: n });
     }
-    if (!chapter) return setError('Choisis un chapitre.');
-    if (mode === 'revision' && !feel) return setError('Comment ça s’est passé ? Choisis facile, moyen ou dur.');
-    const next = mode === 'fiche' ? withFicheDate(chapter, date) : withLoggedReview(chapter, { date, feel: feel!, ...(kind ? { kind } : {}) });
-    upsertChapter(next);
-    const memory = chapterMemory(next, deadlines, today);
-    const what = mode === 'fiche' ? `fiche faite ${dayWord(date, today)}` : `révision ${FEEL_LABELS[feel!].toLowerCase()} ${dayWord(date, today)}`;
-    const after =
-      memory.today !== null && memory.nextReview
-        ? ` Mémoire estimée : ${percent(memory.today)} %, à revoir ${dayWord(memory.nextReview, today)}.`
-        : '';
-    setDone(`${chapterLabel(next)} : ${what}.${after}`);
-    setError(undefined);
-    setChoice(next.id);
+    saved(withFicheDate(chapter, date), `fiche faite ${dayWord(date, today)}`);
+    setChoice('');
     setNumber('');
     setTitle('');
-    setFeel(undefined);
-    setKind(undefined);
   }
 
   if (subjects.length === 0) {
@@ -134,163 +133,147 @@ function EntryCard({ subjects, chapters, deadlines, today }: { subjects: Subject
     );
   }
 
+  const chip = (active: boolean) =>
+    `fx-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-sm ${
+      active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface text-text hover:border-border-strong'
+    }`;
+
   return (
     <Card className="mb-5" aria-labelledby="entry-title">
-      <form onSubmit={submit} noValidate>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="entry-title" className="text-heading text-brand">
-            Noter
-          </h2>
-          <Segmented
-            label="Ce que tu notes"
-            value={mode}
-            onChange={(m) => {
-              setMode(m);
+      <h2 id="entry-title" className="text-heading text-brand">
+        Noter
+      </h2>
+      <p className="mt-0.5 text-caption text-muted">Choisis la matière, puis la fiche révisée et comment ça s’est passé.</p>
+
+      <div role="group" aria-label="Matière" className="-mx-1 mt-4 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+        {subjects.map((subject) => {
+          const Icon = subjectIcon(subject.name);
+          return (
+            <button
+              key={subject.id}
+              type="button"
+              aria-pressed={subject.id === subjectId}
+              onClick={() => {
+                setSubjectId(subject.id);
+                setChoice('');
+                setError(undefined);
+              }}
+              className={chip(subject.id === subjectId)}
+            >
+              <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+              {subject.name}
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="group" aria-label="Fiche" className="mt-4 flex flex-col gap-1.5">
+        {ofSubject.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={chapterChoice === c.id}
+            onClick={() => {
+              setChoice(chapterChoice === c.id ? '' : c.id);
+              setDone(undefined);
               setError(undefined);
             }}
-            options={[
-              { value: 'revision', label: 'J’ai révisé' },
-              { value: 'fiche', label: 'Fiche faite' },
-            ]}
-          />
-        </div>
+            className={`fx-press flex min-h-11 items-center rounded-control border px-3.5 text-left text-sm ${
+              chapterChoice === c.id ? 'border-primary bg-surface-sunken font-medium text-text' : 'border-border bg-surface text-text hover:border-border-strong'
+            }`}
+          >
+            {chapterLabel(c)}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={chapterChoice === NEW_CHAPTER}
+          onClick={() => {
+            setChoice(NEW_CHAPTER);
+            setDone(undefined);
+            setError(undefined);
+          }}
+          className={`min-h-11 rounded-control border border-dashed px-3.5 text-left text-sm ${
+            chapterChoice === NEW_CHAPTER ? 'border-primary font-medium text-text' : 'border-border text-muted hover:text-text'
+          }`}
+        >
+          + Nouvelle fiche
+        </button>
+      </div>
 
-        <div role="group" aria-label="Matière" className="-mx-1 mt-5 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
-          {subjects.map((subject) => {
-            const Icon = subjectIcon(subject.name);
-            const active = subject.id === subjectId;
-            return (
+      {chapterChoice && chapterChoice !== NEW_CHAPTER && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-sm font-medium text-text" id="feel-label">
+            Comment ça s’est passé ?
+          </p>
+          <div role="group" aria-labelledby="feel-label" className="grid grid-cols-3 gap-1.5">
+            {REVIEW_FEELS.map((f) => (
               <button
-                key={subject.id}
+                key={f}
                 type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setSubjectId(subject.id);
-                  setChoice('');
-                  setError(undefined);
-                }}
-                className={`fx-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-sm ${
-                  active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface text-text hover:border-border-strong'
-                }`}
+                onClick={() => review(f)}
+                className="fx-press min-h-12 rounded-control border border-border bg-surface text-sm font-medium text-text hover:border-border-strong"
               >
-                <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
-                {subject.name}
+                {FEEL_LABELS[f]}
               </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-          <Field label="Chapitre" htmlFor="entry-chapter">
-            <select id="entry-chapter" className={inputClass} value={chapterChoice} onChange={(e) => setChoice(e.target.value)}>
-              {ofSubject.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {chapterLabel(c)}
-                </option>
-              ))}
-              <option value={NEW_CHAPTER}>+ Nouveau chapitre</option>
-            </select>
-          </Field>
-          <Field label="Jour" htmlFor="entry-date">
-            <input id="entry-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} className={`${inputClass} sm:w-44`} />
-          </Field>
-        </div>
-        <div className="mt-2 flex gap-1.5">
-          {[0, 1, 2].map((back) => {
-            const day = addDays(today, -back);
-            return (
-              <button
-                key={back}
-                type="button"
-                aria-pressed={date === day}
-                onClick={() => setDate(day)}
-                className={`min-h-9 rounded-pill px-3 text-caption font-medium ${date === day ? 'bg-surface-sunken text-text' : 'text-muted hover:text-text'}`}
-              >
-                {back === 0 ? 'Aujourd’hui' : back === 1 ? 'Hier' : 'Avant-hier'}
-              </button>
-            );
-          })}
-        </div>
-
-        {chapterChoice === NEW_CHAPTER && (
-          <div className="mt-3 grid grid-cols-[5.5rem_1fr] gap-3">
-            <Field label="N°" htmlFor="entry-number">
-              <input
-                id="entry-number"
-                inputMode="numeric"
-                value={number}
-                placeholder={String(nextChapterNumber(chapters, subjectId ?? ''))}
-                onChange={(e) => setNumber(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Titre du chapitre" htmlFor="entry-title-input">
-              <input id="entry-title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Suites numériques" className={inputClass} />
-            </Field>
+            ))}
           </div>
-        )}
+        </div>
+      )}
 
-        {mode === 'revision' && (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="mb-1.5 text-sm font-medium text-text" id="feel-label">
-                Ressenti
-              </p>
-              <div role="group" aria-labelledby="feel-label" className="grid grid-cols-3 gap-1.5">
-                {REVIEW_FEELS.map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    aria-pressed={feel === f}
-                    onClick={() => setFeel(f)}
-                    className={`fx-press min-h-12 rounded-control border text-sm font-medium ${
-                      feel === f ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface text-text hover:border-border-strong'
-                    }`}
-                  >
-                    {FEEL_LABELS[f]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="mb-1.5 text-sm font-medium text-text" id="kind-label">
-                Type <span className="font-normal text-muted">(facultatif)</span>
-              </p>
-              <div role="group" aria-labelledby="kind-label" className="grid grid-cols-3 gap-1.5">
-                {REVIEW_KINDS.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={kind === k}
-                    onClick={() => setKind(kind === k ? undefined : k)}
-                    className={`fx-press min-h-12 rounded-control border text-sm ${
-                      kind === k ? 'border-primary bg-surface-sunken font-medium text-text' : 'border-border bg-surface text-muted hover:text-text'
-                    }`}
-                  >
-                    {KIND_LABELS[k]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button type="submit" className="min-h-11 px-6">
-            Enregistrer
+      {chapterChoice === NEW_CHAPTER && (
+        <form onSubmit={addFiche} noValidate className="mt-4 grid grid-cols-[4.5rem_1fr] gap-3 sm:grid-cols-[4.5rem_1fr_auto] sm:items-end">
+          <Field label="N°" htmlFor="entry-number">
+            <input
+              id="entry-number"
+              inputMode="numeric"
+              value={number}
+              placeholder={String(nextChapterNumber(chapters, subjectId ?? ''))}
+              onChange={(e) => setNumber(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Titre de la fiche" htmlFor="entry-title-input">
+            <input id="entry-title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Suites numériques" className={inputClass} />
+          </Field>
+          <Button type="submit" className="col-span-2 min-h-11 sm:col-span-1">
+            Ajouter la fiche
           </Button>
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
-          {done && !error && (
-            <p role="status" className="text-sm text-text">
-              {done}
-            </p>
-          )}
-        </div>
-      </form>
+        </form>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-1.5 text-caption">
+        <span className="text-muted">Jour :</span>
+        {[0, 1, 2].map((back) => {
+          const day = addDays(today, -back);
+          return (
+            <button
+              key={back}
+              type="button"
+              aria-pressed={date === day}
+              onClick={() => setDate(day)}
+              className={`min-h-9 rounded-pill px-3 font-medium ${date === day ? 'bg-surface-sunken text-text' : 'text-muted hover:text-text'}`}
+            >
+              {back === 0 ? 'Aujourd’hui' : back === 1 ? 'Hier' : 'Avant-hier'}
+            </button>
+          );
+        })}
+        <label className="sr-only" htmlFor="entry-date">
+          Jour
+        </label>
+        <input id="entry-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} className={`${inputClass} h-9 w-40 py-0 text-caption`} />
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {done && !error && (
+        <p role="status" className="mt-3 text-sm text-text">
+          {done}
+        </p>
+      )}
     </Card>
   );
 }
@@ -334,7 +317,12 @@ function SubjectSection({ subject, chapters, deadlines, today }: { subject: Subj
  * the next advised revision.
  */
 export function RevisionsPage() {
-  const { subjects, chapters, deadlines } = useAppStore(useShallow((s) => ({ subjects: s.subjects, chapters: s.chapters, deadlines: s.deadlines })));
+  const all = useAppStore(useShallow((s) => ({ subjects: s.subjects, chapters: s.chapters, deadlines: s.deadlines })));
+  // EPS, culture religieuse…: left out of the revisions, kept in the timetable.
+  const subjects = revisedSubjects(all.subjects);
+  const revisedIds = new Set(subjects.map((s) => s.id));
+  const chapters = all.chapters.filter((c) => revisedIds.has(c.subjectId));
+  const deadlines = all.deadlines;
   const [filter, setFilter] = useState<string>('toutes');
   const today = todayLocal();
 

@@ -209,6 +209,7 @@ const FIELD_LABELS: Record<string, string> = {
   lastReviewedAt: 'dernière révision',
   reviewedOn: 'jours de révision',
   ficheDate: 'date de la fiche',
+  revisions: 'dans les révisions',
   reviewLog: 'journal de révision',
   feel: 'ressenti',
   type: 'type',

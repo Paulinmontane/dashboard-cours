@@ -113,6 +113,7 @@ export function scopeLabel(scope: MergeScope): string {
 
 /** Label of a field; `kind` and `note` mean something different depending on the item (a subject, a fixed slot, a session). */
 export function fieldLabel(field: string, scope?: MergeScope): string {
+  if (field === 'revisions' && scope === 'subjects') return 'Dans les révisions';
   if (field === 'kind' && scope === 'subjects') return 'Type de matière';
   if (field === 'kind' && scope === 'copies') return 'Type de copie';
   if (field === 'note' && scope === 'studySessions') return 'Note sur l’entraînement';
