@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UpdateNotice } from './UpdateNotice';
 
 class FakeServiceWorkerContainer extends EventTarget {
@@ -19,8 +19,24 @@ describe('UpdateNotice', () => {
     Reflect.deleteProperty(navigator, 'serviceWorker');
   });
 
-  it('announces a new version when the service worker is replaced', () => {
+  it('shows the new version at once (reload) when nothing is being typed', () => {
     const container = installContainer({});
+    const reload = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, 'location', { value: { ...original, reload }, configurable: true });
+    render(<UpdateNotice />);
+    act(() => {
+      container.dispatchEvent(new Event('controllerchange'));
+    });
+    expect(reload).toHaveBeenCalledOnce();
+    Object.defineProperty(window, 'location', { value: original, configurable: true });
+  });
+
+  it('announces a new version instead of reloading while a field is being filled in', () => {
+    const container = installContainer({});
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
     render(<UpdateNotice />);
     expect(screen.queryByText(/Nouvelle version disponible/)).not.toBeInTheDocument();
     act(() => {
@@ -28,6 +44,7 @@ describe('UpdateNotice', () => {
     });
     expect(screen.getByText(/Nouvelle version disponible/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recharger' })).toBeInTheDocument();
+    field.remove();
   });
 
   it('asks the browser for a new version when the app opens and when it comes back to the foreground', async () => {
