@@ -67,7 +67,7 @@ le même format, envoyé dans "data" de write_items :
   "teachers":  [ { "id", "name", "subjectId", "expectations": [texte], "pitfalls": [texte], "methodNotes": markdown, "updatedAt": "AAAA-MM-JJ" } ],
   "chapters":  [ { "id", "subjectId", "number"?: nombre, "title", "startDate"?: "AAAA-MM-JJ", "contentMd": markdown, "status": "a_revoir" | "moyen" | "maitrise", "lastReviewedAt"?: "AAAA-MM-JJ", "level"?: 0 à 4 } ],
   "fiches":    [ { "id", "subjectId", "title", "courseDate": "AAAA-MM-JJ", "contentMd": markdown, "tags": [texte], "status": "a_revoir" | "moyen" | "maitrise", "lastReviewedAt"?: "AAAA-MM-JJ", "chapterId"? } ],
-  "deadlines": [ { "id", "subjectId", "title", "type": "DS" | "composition" | "bac_blanc" | "evaluation" | "oral" | "autre", "date": "AAAA-MM-JJ", "startTime"?: "HH:mm", "durationMin"?: nombre, "weight": 1 | 2 | 3, "ficheIds": [id de fiche], "chapterIds"?: [id de chapitre] } ],
+  "deadlines": [ { "id", "subjectId", "title", "type": "DS" | "composition" | "bac_blanc" | "evaluation" | "oral" | "autre", "date": "AAAA-MM-JJ", "startTime"?: "HH:mm", "durationMin"?: nombre, "weight": 1 | 2 | 3, "ficheIds": [id de fiche], "chapterIds"?: [id de chapitre], "topics"?: [thème], "topicsDone"?: [thème déjà révisé], "notes"?: "consignes du prof" } ],
   "events":    [ { "id", "title", "date": "AAAA-MM-JJ", "start"?: "HH:mm", "end"?: "HH:mm", "category": "perso" | "rdv" | "sortie" | "anniversaire" | "devoir" | "autre", "recurrence"?: { "freq": "weekly" | "monthly" | "yearly", "until"?: "AAAA-MM-JJ" }, "blocksRevision": true | false, "subjectId"?, "done"?: true | false, "notes"? } ],
   "holidays":  [ { "id", "label", "start": "AAAA-MM-JJ", "end": "AAAA-MM-JJ" } ],
   "busySlots": [ { "id", "weekday": 1 à 7 (1 = lundi), "start": "HH:mm", "end": "HH:mm", "kind": "cours" | "sport" | "autre", "label", "subjectId"?, "schoolDaysOnly"?: true, "weeks"?: "paire" | "impaire" } ],
@@ -93,7 +93,7 @@ Règles :
   l'ordre du cours, avec des titres ## I., ## II.… Id : <matière>-ch<numéro>-<sujet> (ex. maths-ch4-derivation-convexite).
   Si je t'envoie mes photos ou mes PDF de cours, suis-les fidèlement et complète seulement ce qui manque.
 - FICHE = un résumé court rattaché à son chapitre ("chapterId") : méthode, formulaire, définitions à connaître par cœur.
-- Échéance (DS, compo) : "chapterIds" = les chapitres au programme (jamais tous les chapitres depuis la rentrée).
+- Échéance (DS, compo) : "chapterIds" = les chapitres au programme (jamais tous les chapitres depuis la rentrée). "topics" = thèmes saisis par l'élève ; ne les envoie que s'il le demande (sinon ils sont gardés tels quels).
   Si je ne te dis pas lesquels, demande-le-moi. Laisse alors "ficheIds": [].
 - Petite évaluation en cours (QCM, contrôle sur 10, interrogation) : "type": "evaluation" et "weight": 1 (sauf si je te dis
   qu'elle compte beaucoup). Ce n'est pas un DS. Ne change jamais le type d'une échéance existante sans que je te le demande.

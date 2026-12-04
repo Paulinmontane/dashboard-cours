@@ -102,6 +102,10 @@ export function buildChatContext(data: AppData, today: string): string {
           : 'toutes les fiches de la matière';
     // The type tells Claude a small evaluation (P2-M20) from a DS.
     lines.push(`- ${d.id} : ${d.title} (${DEADLINE_TYPE_LABELS[d.type]}, ${d.subjectId}, ${d.date}, ${scope})`);
+    if (d.topics && d.topics.length > 0) {
+      const done = new Set(d.topicsDone ?? []);
+      lines.push(`  thèmes : ${d.topics.map((t) => (done.has(t) ? `${t} (révisé)` : t)).join(' ; ')}`);
+    }
   }
   return lines.join('\n');
 }

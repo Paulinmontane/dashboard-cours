@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from './Layout';
 import { HomePage } from './pages/HomePage';
 import { DeadlinesPage } from '../features/deadlines/DeadlinesPage';
+import { DeadlinePage } from '../features/deadlines/DeadlinePage';
 import { GradesPage } from '../features/grades/GradesPage';
 import { RevisionsPage } from '../features/memory/RevisionsPage';
 import { FichePage } from '../features/fiches/FichePage';
@@ -47,6 +48,7 @@ export function AppRoutes() {
         <Route path="semaine" element={<Navigate to="/agenda?vue=semaine" replace />} />
         <Route path="planning" element={<PlanningPage />} />
         <Route path="echeances" element={<DeadlinesPage />} />
+        <Route path="echeances/:deadlineId" element={<DeadlinePage />} />
         <Route path="matieres" element={<SubjectsPage />} />
         <Route path="matieres/:subjectId" element={<SubjectPage />} />
         <Route path="moyennes" element={<GradesPage />} />

@@ -85,7 +85,7 @@ describe('today screen', () => {
     expect(reminders).toHaveTextContent('DS Asie · thème à définir');
     expect(reminders).not.toHaveTextContent('DS Afrique');
     const next = screen.getByRole('region', { name: 'Prochains DS' });
-    expect(within(next).getByRole('listitem', { name: 'DS Afrique, J-20' })).toHaveTextContent('thème à définir');
+    expect(within(next).getByRole('link', { name: 'DS Afrique, J-20' })).toHaveTextContent('thème à définir');
   });
 
   it('lists the fiches of the program to check, least mastered first, without any time', () => {
@@ -213,7 +213,7 @@ describe('today screen', () => {
     });
     renderHome();
 
-    const list = within(screen.getByRole('region', { name: 'Prochains DS' })).getAllByRole('listitem');
+    const list = within(screen.getByRole('region', { name: 'Prochains DS' })).getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/echeances/'));
     expect(list.map((item) => item.getAttribute('aria-label'))).toEqual(['Échéance 1, Demain', 'Échéance 2, J-2', 'Échéance 3, J-3', 'Échéance 5, J-5']);
     expect(screen.getByText(/\+ 3 autres échéances à venir/)).toBeInTheDocument();
   });

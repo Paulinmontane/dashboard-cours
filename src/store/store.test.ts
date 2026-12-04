@@ -31,7 +31,7 @@ describe('migrate', () => {
   });
 
   it('migrates version 1 data to the current version without losing anything', () => {
-    expect(SCHEMA_VERSION).toBe(17);
+    expect(SCHEMA_VERSION).toBe(18);
     const v1 = {
       subjects: [makeSubject()],
       fiches: [makeFiche()],
@@ -142,7 +142,7 @@ describe('migrate', () => {
     expect(result.fiches).toEqual(v10.fiches);
     expect(result.studySessions).toEqual(v10.studySessions);
     expect(result.studySessions[0]).not.toHaveProperty('level');
-    expect(SCHEMA_VERSION).toBe(17);
+    expect(SCHEMA_VERSION).toBe(18);
   });
 
   it('keeps the kind, the level and the practice rating of version 11 data', () => {
@@ -166,7 +166,7 @@ describe('migrate', () => {
     ];
     const result = migrate({ deadlines, settings: { ...DEFAULT_SETTINGS } }, 11);
     expect(result.deadlines).toEqual(deadlines);
-    expect(SCHEMA_VERSION).toBe(17);
+    expect(SCHEMA_VERSION).toBe(18);
   });
 
   it('migrates version 12 data to version 13: profiles and copies start empty, nothing else changes', () => {
@@ -475,7 +475,7 @@ describe('migration to version 16', () => {
     expect(result.chapters).toEqual(chapters);
     expect(result.chapters[0]).not.toHaveProperty('reviewLog');
     expect(result.chapters[0]).not.toHaveProperty('ficheDate');
-    expect(SCHEMA_VERSION).toBe(17);
+    expect(SCHEMA_VERSION).toBe(18);
   });
 
   it('keeps the fiche date and the journal of revisions of version 16 data', () => {

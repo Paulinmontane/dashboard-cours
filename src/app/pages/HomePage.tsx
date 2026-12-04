@@ -11,6 +11,8 @@ import { subjectIcon } from '../../lib/subjectIcon';
 import { capitalizeFirst } from '../../lib/text';
 import { pickData, useAppStore } from '../../store/useAppStore';
 import { countdown, splitDeadlines } from '../../features/deadlines/deadlines';
+import { topicProgress, topicSummary } from '../../features/deadlines/topics';
+import { DeadlineTopics } from '../../features/deadlines/DeadlineTopics';
 import { HomeworkCard } from '../../features/agenda/HomeworkCard';
 import { bacCountdownLine } from '../../features/home/bacDates';
 import { subjectMemories, weekDots, type DayDot } from '../../features/home/home';
@@ -131,11 +133,17 @@ function TodayCard({ today }: { today: string }) {
   const total = list.todo + list.done;
   const hidden = list.todo - list.items.filter((i) => !i.unit.reviewedToday).length;
   const anyExam = nextExams(data.deadlines, today, 1).length > 0;
-  // Gentle reminder: a DS within 14 days whose program is still empty (« thème à définir »).
-  const toDefine = splitDeadlines(
+  const soon = splitDeadlines(
     data.deadlines.filter((d) => EXAM_TYPES.includes(d.type)),
     today,
-  ).upcoming.filter((d) => daysBetween(today, d.date) <= PROGRAM_REMINDER_DAYS && examProgram(d, data, today).needsProgram);
+  ).upcoming.filter((d) => daysBetween(today, d.date) <= PROGRAM_REMINDER_DAYS);
+  // The themes typed for the nearest DS that still has some to revise, checked right here.
+  const withTopics = soon.find((d) => {
+    const p = topicProgress(d);
+    return p.total > 0 && p.done < p.total;
+  });
+  // Gentle reminder: a DS within 14 days with neither program nor theme (« thème à définir »).
+  const toDefine = soon.filter((d) => !d.topics?.length && examProgram(d, data, today).needsProgram);
 
   return (
     <Card flush aria-labelledby="today-card-title" className="flex flex-col">
@@ -174,7 +182,19 @@ function TodayCard({ today }: { today: string }) {
         <p className="border-t border-border/70 px-5 py-3 text-sm font-medium text-success sm:px-6">Tout est coché pour aujourd’hui. Bien joué.</p>
       )}
 
-      {total === 0 && (
+      {withTopics && (
+        <div className="border-t border-border/70 px-5 pb-2 pt-3 sm:px-6">
+          <Link
+            to={`/echeances/${withTopics.id}`}
+            className="text-caption text-muted underline decoration-border-strong underline-offset-4"
+          >
+            Thèmes de « {withTopics.title} » · {countdown(withTopics.date, today).label}
+          </Link>
+          <DeadlineTopics deadline={withTopics} readOnly className="mt-2" />
+        </div>
+      )}
+
+      {total === 0 && !withTopics && (
         <div className="flex flex-1 flex-col justify-center px-5 pb-6 pt-2 sm:px-6">
           <p className="text-sm font-medium text-text">Aucune séance prévue.</p>
           <p className="mt-1 text-sm text-muted">
@@ -195,7 +215,7 @@ function TodayCard({ today }: { today: string }) {
               <span className="min-w-0 text-muted">
                 <span className="text-text">{d.title}</span> · thème à définir
               </span>
-              <Link to="/echeances" className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-text underline decoration-border-strong underline-offset-4">
+              <Link to={`/echeances/${d.id}`} className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-text underline decoration-border-strong underline-offset-4">
                 <ListChecks size={14} aria-hidden="true" /> Préciser
               </Link>
             </li>
@@ -229,9 +249,15 @@ function NextExamsCard({ today }: { today: string }) {
             const remaining = countdown(deadline.date, today);
             const subject: Subject | undefined = subjectById.get(deadline.subjectId);
             const Icon = subjectIcon(subject?.name ?? '');
-            const needsProgram = EXAM_TYPES.includes(deadline.type) && examProgram(deadline, data, today).needsProgram;
+            const topics = topicSummary(deadline);
+            const needsProgram = !topics && EXAM_TYPES.includes(deadline.type) && examProgram(deadline, data, today).needsProgram;
             return (
-              <li key={deadline.id} className="flex items-center gap-3 px-5 py-3 sm:px-6" aria-label={`${deadline.title}, ${remaining.label}`}>
+              <li key={deadline.id}>
+                <Link
+                  to={`/echeances/${deadline.id}`}
+                  className="flex items-center gap-3 px-5 py-3 sm:px-6"
+                  aria-label={`${deadline.title}, ${remaining.label}${topics ? `, ${topics}` : ''}`}
+                >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-text" aria-hidden="true">
                   <Icon size={17} strokeWidth={1.75} />
                 </span>
@@ -240,10 +266,12 @@ function NextExamsCard({ today }: { today: string }) {
                   <p className="truncate text-caption text-muted">
                     {subject?.name ?? 'Matière inconnue'} · {formatShortDate(deadline.date)}
                     {deadline.startTime && ` · ${deadline.startTime}`}
+                    {topics && ` · ${topics}`}
                     {needsProgram && ' · thème à définir'}
                   </p>
                 </div>
                 <span className={`shrink-0 text-heading tabular-nums ${remaining.days <= 3 ? 'text-warning' : 'text-text'}`}>{remaining.label}</span>
+                </Link>
               </li>
             );
           })}

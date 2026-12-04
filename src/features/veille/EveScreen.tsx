@@ -5,6 +5,7 @@ import { Card } from '../../ui/Card';
 import { pickData, useAppStore } from '../../store/useAppStore';
 import type { Deadline } from '../../lib/schemas';
 import { DEADLINE_TYPE_LABELS } from '../deadlines/deadlines';
+import { DeadlineTopics } from '../deadlines/DeadlineTopics';
 import { chapterMemory, percent } from '../memory/memory';
 import { examProgram } from '../revisions/revisions';
 import { normalizeText } from '../command/commands';
@@ -72,6 +73,20 @@ function ExamEve({ deadline, today }: { deadline: Deadline; today: string }) {
             );
           })}
         </ul>
+      )}
+
+      {deadline.notes && (
+        <>
+          <h3 className="mt-6 text-sm font-medium text-text">Consignes</h3>
+          <p className="mt-1 whitespace-pre-line text-sm text-text">{deadline.notes}</p>
+        </>
+      )}
+
+      {(deadline.topics?.length ?? 0) > 0 && (
+        <>
+          <h3 className="mt-6 text-sm font-medium text-text">Thèmes</h3>
+          <DeadlineTopics deadline={deadline} readOnly className="mt-1" />
+        </>
       )}
 
       <h3 className="mt-6 text-sm font-medium text-text">Avant de dormir</h3>

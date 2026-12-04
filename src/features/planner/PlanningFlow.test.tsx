@@ -95,9 +95,11 @@ describe('planning screen', () => {
     resetStore({ subjects: [makeSubject()], fiches: [makeFiche()], deadlines: [makeDeadline({ title: 'DS sans programme', date: addDays(today, 4) })] });
     renderPlanning();
     const card = screen.getByRole('region', { name: 'DS sans programme' });
-    expect(within(card).getByText('Programme à préciser')).toBeInTheDocument();
+    expect(within(card).getByText('Chapitres à préciser')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: /Préciser le programme/ })).toHaveAttribute('href', '/echeances');
     expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument();
+    // The themes can be typed right here, without chapters nor fiches.
+    expect(within(card).getByRole('textbox', { name: 'Ajouter un thème' })).toBeInTheDocument();
   });
 
   it('adds the compositions about five weeks before, with their own tint, and waits before that', () => {

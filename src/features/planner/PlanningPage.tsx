@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { CalendarClock, ListChecks, Pencil } from 'lucide-react';
+import { DeadlineTopics } from '../deadlines/DeadlineTopics';
 import { Badge } from '../../ui/Badge';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
@@ -70,10 +71,14 @@ export function PlanningPage() {
                   </div>
                 </div>
 
+                <div className="border-b border-border px-4 py-3 sm:px-5">
+                  <h3 className="mb-1 text-sm font-medium text-text">Thèmes</h3>
+                  <DeadlineTopics deadline={deadline} />
+                </div>
                 {needsProgram ? (
                   <div className="flex flex-col items-start gap-2 px-4 py-4 text-sm text-muted sm:px-5">
-                    <p className="font-medium text-text">Programme à préciser</p>
-                    <p>Choisis les chapitres ou les fiches de ce DS pour voir quoi réviser.</p>
+                    <p className="font-medium text-text">Chapitres à préciser</p>
+                    <p>Tu peux aussi relier ce DS à tes chapitres ou tes fiches pour les cocher ici.</p>
                     <Link to="/echeances" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline">
                       <Pencil size={14} aria-hidden="true" /> Préciser le programme
                     </Link>

@@ -219,6 +219,8 @@ const FIELD_LABELS: Record<string, string> = {
   weight: 'importance',
   ficheIds: 'fiches du périmètre (ficheIds)',
   chapterIds: 'chapitres au programme (chapterIds)',
+  topics: 'thèmes à réviser (topics)',
+  topicsDone: 'thèmes révisés (topicsDone)',
   chapterId: 'chapitre (chapterId)',
   number: 'numéro',
   startDate: 'date de début',
@@ -393,7 +395,19 @@ export function applyImport(data: AppData, payload: ImportPayload, options: Appl
     const existing = options.keepProgress ? next.fiches.find((f) => f.id === fiche.id) : undefined;
     next.fiches = upsertById(next.fiches, existing ? withProgressOf(fiche, existing) : fiche);
   }
-  for (const deadline of payload.deadlines ?? []) next.deadlines = upsertById(next.deadlines, deadline);
+  for (const deadline of payload.deadlines ?? []) {
+    // The themes of a DS and their checks are typed in the app: an import that does not mention them keeps them.
+    const existing = next.deadlines.find((d) => d.id === deadline.id);
+    const topics = deadline.topics ?? existing?.topics;
+    const topicsDone = deadline.topics ? deadline.topicsDone : (deadline.topicsDone ?? existing?.topicsDone);
+    const notes = deadline.notes ?? existing?.notes;
+    next.deadlines = upsertById(next.deadlines, {
+      ...deadline,
+      ...(topics ? { topics } : {}),
+      ...(topicsDone ? { topicsDone } : {}),
+      ...(notes ? { notes } : {}),
+    });
+  }
   for (const slot of payload.busySlots ?? []) next.busySlots = upsertById(next.busySlots, slot);
   for (const block of payload.manualBlocks ?? []) next.manualBlocks = upsertById(next.manualBlocks, block);
   for (const task of payload.revisionTasks ?? []) next.revisionTasks = upsertById(next.revisionTasks, task);
