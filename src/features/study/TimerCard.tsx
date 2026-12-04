@@ -7,7 +7,7 @@ import { Card } from '../../ui/Card';
 import { subjectIcon } from '../../lib/subjectIcon';
 import { STUDY_TYPES } from '../../lib/schemas';
 import { useAppStore } from '../../store/useAppStore';
-import { sortSubjects } from '../subjects/subjects';
+import { revisedSubjects, sortSubjects } from '../subjects/subjects';
 import { SessionDialog } from './SessionDialog';
 import { decodeTarget, sessionTargetLabel, STUDY_TYPE_LABELS } from './study';
 import { TargetSelect } from './TargetSelect';
@@ -68,7 +68,7 @@ function RunningTimer({ timer }: { timer: TimerState }) {
 }
 
 function StartTimer() {
-  const subjects = sortSubjects(useAppStore((s) => s.subjects));
+  const subjects = revisedSubjects(sortSubjects(useAppStore((s) => s.subjects)));
   const [subjectId, setSubjectId] = useState<string>();
   const [target, setTarget] = useState('');
   const subject = subjects.find((s) => s.id === subjectId);

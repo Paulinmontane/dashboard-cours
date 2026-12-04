@@ -31,7 +31,7 @@ describe('migrate', () => {
   });
 
   it('migrates version 1 data to the current version without losing anything', () => {
-    expect(SCHEMA_VERSION).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
     const v1 = {
       subjects: [makeSubject()],
       fiches: [makeFiche()],
@@ -142,7 +142,7 @@ describe('migrate', () => {
     expect(result.fiches).toEqual(v10.fiches);
     expect(result.studySessions).toEqual(v10.studySessions);
     expect(result.studySessions[0]).not.toHaveProperty('level');
-    expect(SCHEMA_VERSION).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
   });
 
   it('keeps the kind, the level and the practice rating of version 11 data', () => {
@@ -166,7 +166,7 @@ describe('migrate', () => {
     ];
     const result = migrate({ deadlines, settings: { ...DEFAULT_SETTINGS } }, 11);
     expect(result.deadlines).toEqual(deadlines);
-    expect(SCHEMA_VERSION).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
   });
 
   it('migrates version 12 data to version 13: profiles and copies start empty, nothing else changes', () => {
@@ -475,7 +475,7 @@ describe('migration to version 16', () => {
     expect(result.chapters).toEqual(chapters);
     expect(result.chapters[0]).not.toHaveProperty('reviewLog');
     expect(result.chapters[0]).not.toHaveProperty('ficheDate');
-    expect(SCHEMA_VERSION).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
   });
 
   it('keeps the fiche date and the journal of revisions of version 16 data', () => {
@@ -490,5 +490,19 @@ describe('migration to version 16', () => {
     const chapter = makeChapter({ reviewedOn: ['2026-12-03'], lastReviewedAt: '2026-12-03', reviewLog: [{ date: '2026-12-03', feel: 'dur' }] });
     const data = ops.setReviewed(makeData({ chapters: [chapter] }), { kind: 'chapter', id: chapter.id }, false, '2026-12-03');
     expect(data.chapters[0]).toEqual(makeChapter());
+  });
+});
+
+describe('migration to version 17', () => {
+  it('keeps version 16 subjects exactly as they were: every subject is still revised', () => {
+    const subjects = [makeSubject({ id: 'eps', name: 'EPS' })];
+    const result = migrate({ subjects }, 16);
+    expect(result.subjects).toEqual(subjects);
+    expect(result.subjects[0]).not.toHaveProperty('revisions');
+  });
+
+  it('keeps a subject left out of the revisions', () => {
+    const subjects = [makeSubject({ id: 'eps', name: 'EPS', revisions: false })];
+    expect(migrate({ subjects }, 17).subjects).toEqual(subjects);
   });
 });

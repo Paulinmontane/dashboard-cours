@@ -20,3 +20,8 @@ export const TEACHER_SUMMARY_COUNT = 3;
 export function summarizePoints(items: string[], count = TEACHER_SUMMARY_COUNT): { shown: string[]; hidden: number } {
   return { shown: items.slice(0, count), hidden: Math.max(0, items.length - count) };
 }
+
+/** The subjects that have fiches and revisions (V3): all but those left out (`revisions: false`, e.g. EPS). */
+export function revisedSubjects<T extends Pick<Subject, 'revisions'>>(subjects: readonly T[]): T[] {
+  return subjects.filter((s) => s.revisions !== false);
+}
