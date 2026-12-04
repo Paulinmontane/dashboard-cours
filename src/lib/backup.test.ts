@@ -41,3 +41,10 @@ describe('ids', () => {
     expect(newId('', () => 'abc123')).toBe('abc123');
   });
 });
+
+describe('needsBackupReminder with the online account', () => {
+  it('says nothing while the account was synchronised in the last 7 days', () => {
+    expect(needsBackupReminder({ hasData: true, lastSyncedAt: '2026-12-04T11:40:00.000Z', today: '2026-12-04' })).toBe(false);
+    expect(needsBackupReminder({ hasData: true, lastSyncedAt: '2026-11-20T11:40:00.000Z', today: '2026-12-04' })).toBe(true);
+  });
+});
