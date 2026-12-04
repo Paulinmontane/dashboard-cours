@@ -6,8 +6,10 @@ export const BACKUP_REMINDER_DAYS = 7;
  * A reminder is shown when there is data to lose and the last export is missing
  * or older than {@link BACKUP_REMINDER_DAYS} days.
  */
-export function needsBackupReminder(input: { lastExportAt?: string; hasData: boolean; today: string }): boolean {
+export function needsBackupReminder(input: { lastExportAt?: string; lastSyncedAt?: string | null; hasData: boolean; today: string }): boolean {
   if (!input.hasData) return false;
+  // Synchronised with the online account recently: the account is the backup, no reminder.
+  if (input.lastSyncedAt && daysBetween(input.lastSyncedAt.slice(0, 10), input.today) <= BACKUP_REMINDER_DAYS) return false;
   if (!input.lastExportAt) return true;
   return daysBetween(input.lastExportAt, input.today) > BACKUP_REMINDER_DAYS;
 }
