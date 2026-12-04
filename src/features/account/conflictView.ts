@@ -89,6 +89,7 @@ const FIELD_LABELS: Record<string, string> = {
   anonymized: 'Anonymisée',
   updatedAt: 'Mis à jour le',
   cycleTracking: 'Cycle et suivi',
+  bac: 'Bac',
   bedtime: 'Coucher',
   wakeTime: 'Lever',
   quality: 'Qualité',

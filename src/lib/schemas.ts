@@ -150,6 +150,33 @@ export const manualBlockSchema = z
 
 const minutesSchema = z.number().int('Nombre entier attendu').min(0).max(24 * 60);
 
+/** A mark on 20 typed for the bac (an annual average or an exam result, P2-M27). */
+const on20Schema = z.number().min(0, 'Une note de 0 à 20').max(20, 'Une note de 0 à 20');
+/** Key of a line of the bac (`hg-1re`, `spe1`…) or of a linked subject (`hg`, `lva`…), see src/features/tracking/bac.ts. */
+const bacKeySchema = z.string().trim().min(1).max(60);
+
+/**
+ * The student's bac (P2-M27, « Cycle et suivi »): everything optional, absent = not set up yet. Private like the
+ * grades: never read by the connector, kept by an import that does not mention it.
+ */
+export const bacSettingsSchema = z.strictObject({
+  /** Last day of each period of the school year but the last one (1 date = semesters, 2 = trimesters). */
+  periodEnds: z.array(dateSchema).max(2).optional(),
+  /** Subject of the dashboard behind each bac subject (`hg` → subject id); absent = guessed from the names. */
+  links: z.record(bacKeySchema, idSchema).optional(),
+  /** Known marks typed by hand: annual averages of première, exams already taken. */
+  results: z.record(bacKeySchema, on20Schema).optional(),
+  /** Marks hoped for, used for what is not known yet. */
+  targets: z.record(bacKeySchema, on20Schema).optional(),
+  /** Optional courses (maths expertes…), each one counted 2 per year followed. */
+  options: z
+    .array(z.strictObject({ id: idSchema, name: nameSchema, firstYear: z.boolean(), finalYear: z.boolean() }))
+    .max(3)
+    .optional(),
+  /** Name of the specialty dropped at the end of première. */
+  droppedSpecialty: nameSchema.optional(),
+});
+
 export const settingsSchema = z
   .strictObject({
     dayStart: timeSchema,
@@ -183,6 +210,8 @@ export const settingsSchema = z
      * everywhere. Stored with the account's document, so it follows the account, not the device.
      */
     cycleTracking: z.boolean().optional(),
+    /** The student's bac: coefficients, known marks, targets (P2-M27). Absent = not set up. */
+    bac: bacSettingsSchema.optional(),
   })
   .refine((s) => s.dayStart < s.dayEnd, { message: 'La fin de journée doit être après le début', path: ['dayEnd'] })
   .refine((s) => !s.dayStartWeekend || s.dayStartWeekend < s.dayEnd, {
@@ -476,6 +505,7 @@ export type Weekday = z.infer<typeof weekdaySchema>;
 export type BusySlot = z.infer<typeof busySlotSchema>;
 export type ManualBlock = z.infer<typeof manualBlockSchema>;
 export type Settings = z.infer<typeof settingsSchema>;
+export type BacSettings = z.infer<typeof bacSettingsSchema>;
 export type RevisionTask = z.infer<typeof revisionTaskSchema>;
 export type SlotException = z.infer<typeof slotExceptionSchema>;
 export type Holiday = z.infer<typeof holidaySchema>;
